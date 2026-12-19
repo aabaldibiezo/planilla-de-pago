@@ -315,6 +315,80 @@ const setCompanyActive = async (companyId, active, actorId) => {
   return conUso(actualizada, empleados);
 };
 
+/**
+ * Restablece el acceso de un administrador de una empresa: le genera una
+ * contraseña temporal nueva y lo obliga a cambiarla al entrar. Es la vía para
+ * que el súper administrador le devuelva el acceso a un cliente que perdió su
+ * contraseña (o nunca llegó a recibirla).
+ *
+ * No toca el estado de suscripción de la empresa (activa/desactivada): eso se
+ * maneja aparte. Si el administrador estaba inactivo, se reactiva, porque
+ * recuperar el acceso implica poder entrar.
+ */
+const resetCompanyAccess = async (companyId, data, _actorId) => {
+  const company = await prisma.company.findUnique({ where: { id: Number(companyId) } });
+  if (!company) throw new Error('Empresa no encontrada');
+
+  // Administrador objetivo: el indicado; si no, el dueño; si no, el más antiguo.
+  const admins = await prisma.user.findMany({
+    where: { companyId: company.id, role: 'ADMIN' },
+    orderBy: [{ isOwner: 'desc' }, { createdAt: 'asc' }],
+  });
+  const admin = data.adminId
+    ? admins.find((usuario) => usuario.id === Number(data.adminId))
+    : admins[0];
+  if (!admin) throw new Error('La empresa no tiene un administrador para recuperar');
+
+  const temporaryPassword = generateTemporaryPassword();
+  const salt = await bcrypt.genSalt(10);
+  const hashedPassword = await bcrypt.hash(temporaryPassword, salt);
+
+  await prisma.user.update({
+    where: { id: admin.id },
+    data: {
+      password: hashedPassword,
+      mustChangePassword: true,
+      // Si estaba inactivo, recuperar el acceso implica volver a habilitarlo.
+      isActive: true,
+      // Se reinician los indicadores de envío para el nuevo reparto.
+      credentialsSentAt: null,
+      credentialsError: null,
+    },
+  });
+
+  // Mismo criterio que el alta: con correo se envía; sin correo (o con el SMTP
+  // caído) se devuelve la contraseña para pasarla por WhatsApp; si no, se perdería.
+  const delivery = admin.email
+    ? await emailService.sendCredentialsEmail(admin, temporaryPassword, process.env.APP_PUBLIC_URL)
+    : { success: false, error: 'El administrador no tiene correo' };
+
+  if (delivery.success) {
+    await prisma.user.update({
+      where: { id: admin.id },
+      data: { credentialsSentAt: new Date() },
+    });
+  } else {
+    await prisma.user.update({
+      where: { id: admin.id },
+      data: { credentialsError: delivery.error },
+    });
+  }
+
+  return {
+    admin: {
+      id: admin.id,
+      firstName: admin.firstName,
+      lastName: admin.lastName,
+      email: admin.email,
+      phone: admin.phone,
+    },
+    credentialsDelivered: delivery.success,
+    credentialsError: delivery.success ? null : delivery.error,
+    // Solo se devuelve en claro cuando no se pudo enviar por correo.
+    temporaryPassword: delivery.success ? null : temporaryPassword,
+  };
+};
+
 /** Planes con la cantidad de empresas que tiene cada uno. */
 const listPlans = async () => {
   const plans = await prisma.plan.findMany({ orderBy: { monthlyPriceUsd: 'asc' } });
@@ -433,6 +507,7 @@ module.exports = {
   setCompanyActive,
   changePlan,
   registerPayment,
+  resetCompanyAccess,
   listPlans,
   updatePlan,
   createSuperAdmin,

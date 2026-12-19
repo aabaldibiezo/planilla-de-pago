@@ -3,7 +3,8 @@ const platform = require('../services/platform.service');
 const audit = require('../services/audit.service');
 
 /** Errores de dominio que corresponden a un 400 y no a un fallo del servidor. */
-const CLIENT_ERROR_PATTERN = /no encontrad|ya está registrado|no existe|inactivo|indique|debe tener/i;
+const CLIENT_ERROR_PATTERN =
+  /no encontrad|ya está registrado|no existe|inactivo|indique|debe tener|no tiene/i;
 
 const handle = (fn) => async (req, res, next) => {
   try {
@@ -86,6 +87,20 @@ exports.registerPayment = handle(async (req) => {
     },
   });
   return { payment, company };
+});
+
+exports.resetCompanyAccess = handle(async (req) => {
+  const resultado = await platform.resetCompanyAccess(req.params.id, req.body, req.user.id);
+  await audit.record(req, {
+    action: 'RESET_COMPANY_ACCESS',
+    entity: 'User',
+    entityId: resultado.admin.id,
+    newData: {
+      companyId: Number(req.params.id),
+      credentialsDelivered: resultado.credentialsDelivered,
+    },
+  });
+  return resultado;
 });
 
 // --------------- Planes ---------------

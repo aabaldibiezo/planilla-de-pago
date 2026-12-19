@@ -154,6 +154,11 @@
                 method: 'POST',
                 body: JSON.stringify(datos),
             }),
+        recuperarAcceso: (id, adminId) =>
+            pedir(`/platform/companies/${id}/reset-access`, {
+                method: 'POST',
+                body: JSON.stringify(adminId ? { adminId } : {}),
+            }),
 
         planes: () => pedir('/platform/plans'),
         actualizarPlan: (id, datos) =>

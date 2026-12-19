@@ -90,6 +90,14 @@ router.post(
   controller.registerPayment
 );
 
+// Restablecer el acceso del administrador de una empresa (contraseña temporal
+// nueva). `adminId` es opcional: sin él, se toma el dueño o el más antiguo.
+router.post(
+  '/companies/:id/reset-access',
+  [param('id').isInt({ min: 1 }), body('adminId').optional().isInt({ min: 1 })],
+  controller.resetCompanyAccess
+);
+
 // --------------- Planes ---------------
 
 router.get('/plans', controller.listPlans);

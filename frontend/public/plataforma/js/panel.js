@@ -118,6 +118,55 @@
         document.getElementById('panel-lateral').classList.add('oculto');
     };
 
+    /**
+     * Muestra una contraseña temporal recién generada, con un atajo para
+     * enviársela al administrador por WhatsApp. No se guarda en claro ni se
+     * vuelve a mostrar una vez cerrado el panel.
+     */
+    const mostrarAccesoTemporal = (titulo, subtitulo, admin, temporaryPassword) => {
+        const usuarioAcceso = contacto(admin);
+        const mensaje =
+            `Hola ${admin.firstName}, este es su acceso al sistema de planilla.\n` +
+            `Entre a: ${window.location.origin}\n` +
+            `Usuario: ${usuarioAcceso}\n` +
+            `Contraseña temporal: ${temporaryPassword}\n` +
+            'Al entrar le pedirá elegir una contraseña propia.';
+        // Con celular, WhatsApp abre directo el chat del administrador.
+        const celularAdmin = String(admin.phone || '')
+            .replace(/\D/g, '')
+            .replace(/^591/, '');
+        const enlace = /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent)
+            ? `https://wa.me/${celularAdmin ? `591${celularAdmin}` : ''}?text=${encodeURIComponent(mensaje)}`
+            : `https://web.whatsapp.com/send?${celularAdmin ? `phone=591${celularAdmin}&` : ''}text=${encodeURIComponent(mensaje)}`;
+
+        abrirLateral(
+            titulo,
+            subtitulo,
+            `
+      <p>Pásele estos datos al administrador. La contraseña <strong>no se vuelve a mostrar</strong>.</p>
+      <p class="dato-secundario" style="margin-top:12px">Usuario</p>
+      <div class="clave-temporal">${escapar(usuarioAcceso)}</div>
+      <p class="dato-secundario">Contraseña temporal</p>
+      <div class="clave-temporal">${escapar(temporaryPassword)}</div>
+      <a class="boton boton-primario boton-ancho" target="_blank" rel="noopener"
+         style="background:#16a34a;border-color:#16a34a"
+         href="${enlace}">
+        💬 ${celularAdmin ? `Enviar por WhatsApp a ${escapar(celularAdmin)}` : 'Enviar por WhatsApp'}
+      </a>
+      <button type="button" class="boton boton-secundario boton-ancho" style="margin-top:10px"
+              id="btn-copiar-acceso">Copiar mensaje</button>
+    `
+        );
+        document.getElementById('btn-copiar-acceso').addEventListener('click', async (e) => {
+            try {
+                await window.navigator.clipboard.writeText(mensaje);
+                e.target.textContent = 'Copiado ✓';
+            } catch {
+                e.target.textContent = 'No se pudo copiar';
+            }
+        });
+    };
+
     // --------------- Indicadores ---------------
 
     const pintarIndicadores = () => {
@@ -372,9 +421,16 @@
             <div class="pago-periodo">${escapar(admin.firstName)} ${escapar(admin.lastName)}</div>
             <div class="dato-secundario">Ingresa con: ${escapar(contacto(admin))}</div>
           </div>
-          <span class="estado ${admin.isActive ? 'estado-activa' : 'estado-suspendida'}">
-            ${admin.isActive ? 'Activo' : 'Inactivo'}
-          </span>
+          <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+            <span class="estado ${admin.isActive ? 'estado-activa' : 'estado-suspendida'}">
+              ${admin.isActive ? 'Activo' : 'Inactivo'}
+            </span>
+            <button type="button" class="boton boton-secundario"
+                    data-recuperar-acceso="${empresa.id}" data-admin="${admin.id}"
+                    data-nombre="${escapar(`${admin.firstName} ${admin.lastName}`)}">
+              Recuperar acceso
+            </button>
+          </div>
         </div>`
           )
           .join('')}
@@ -835,6 +891,41 @@
             activa ? `${resultado.name} quedó desactivada.` : `${resultado.name} volvió a estar activa.`,
             false
         );
+    });
+
+    // Restablecer el acceso de un administrador: genera una contraseña temporal
+    // nueva y la muestra (o la envía por correo) para devolverle el acceso.
+    document.getElementById('lateral-cuerpo').addEventListener('click', async (evento) => {
+        const boton = evento.target.closest('[data-recuperar-acceso]');
+        if (!boton) return;
+
+        const id = Number(boton.dataset.recuperarAcceso);
+        const adminId = Number(boton.dataset.admin);
+        const nombre = boton.dataset.nombre || 'este administrador';
+        const confirmar = window.confirm(
+            `¿Restablecer el acceso de ${nombre}? Se generará una contraseña temporal nueva; ` +
+                'la anterior dejará de funcionar y la persona tendrá que elegir una nueva al entrar.'
+        );
+        if (!confirmar) return;
+
+        boton.disabled = true;
+        const resultado = await intentar(() => api.recuperarAcceso(id, adminId));
+        if (!resultado) {
+            boton.disabled = false;
+            return;
+        }
+
+        if (resultado.credentialsDelivered) {
+            cerrarLateral();
+            avisar(
+                `Acceso restablecido. Se envió la contraseña temporal a ${resultado.admin.email}.`,
+                false
+            );
+            return;
+        }
+
+        // Sin correo: se muestra la contraseña para pasarla por WhatsApp.
+        mostrarAccesoTemporal('Acceso restablecido', nombre, resultado.admin, resultado.temporaryPassword);
     });
 
     document.getElementById('rejilla-planes').addEventListener('submit', async (evento) => {
