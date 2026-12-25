@@ -232,6 +232,12 @@ class AuthManager {
                 el.style.display = 'none';
             }
         });
+
+        const gerente = this.isAdmin() && Boolean(this.user.isOwner);
+        document.querySelectorAll('.solo-gerente').forEach((el) => {
+            el.style.display = gerente ? 'flex' : 'none';
+        });
+        if (this.isAdmin() && !this.mustChangePassword) window.UI?.avisarSiVencio?.();
     }
 
     /**

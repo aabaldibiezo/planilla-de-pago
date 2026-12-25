@@ -1,6 +1,7 @@
 const { validationResult } = require('express-validator');
 const platform = require('../services/platform.service');
 const copias = require('../services/copia.service');
+const datosEmpresa = require('../services/datos-empresa.service');
 const { configured } = require('../services/cloudinary.service');
 const audit = require('../services/audit.service');
 
@@ -58,6 +59,24 @@ exports.setCompanyActive = handle(async (req) => {
   });
   return empresa;
 });
+
+// Borrado definitivo de los datos de una empresa que se fue.
+exports.deleteCompanyData = handle(async (req) => {
+  const empresa = await datosEmpresa.borrar(req.params.id, req.body.name, req.user.id);
+  await audit.record(req, {
+    action: 'DELETE_COMPANY_DATA',
+    entity: 'Company',
+    entityId: empresa.id,
+    newData: { name: empresa.name },
+  });
+  // Las copias llevan más tiempo: se limpian aparte y, si algo falla, el
+  // servidor lo vuelve a intentar solo cada hora.
+  copias
+    .depurar()
+    .catch((error) => console.error('No se pudieron depurar las copias:', error.message));
+  return empresa;
+});
+
 exports.changePlan = handle(async (req) => {
   const empresa = await platform.changePlan(req.params.id, req.body.planId, req.user.id);
   await audit.record(req, {

@@ -8,6 +8,8 @@ const {
   etiquetaDeEstado,
   mesesCubiertos,
   vencimientoTrasPago,
+  seConservaHasta,
+  sePuedenBorrarLosDatos,
 } = require('../lib/subscription');
 const { normalizePhone, normalizeEmail, isValidPhone } = require('../lib/contact');
 const { findUserByEmail } = require('../lib/user-lookup');
@@ -32,6 +34,9 @@ const PLAN_FIELDS = {
   isActive: true,
 };
 
+const DATOS_BORRADOS =
+  'La empresa ya no tiene datos guardados: si vuelve, debe crearla como empresa nueva';
+
 /** Empresa tal como la muestra el panel, con el uso de su plan resuelto. */
 const conUso = (company, empleados) => ({
   id: company.id,
@@ -43,6 +48,9 @@ const conUso = (company, empleados) => ({
   statusLabel: etiquetaDeEstado(company),
   nextDueDate: company.nextDueDate,
   isActive: company.isActive,
+  conservaHasta: seConservaHasta(company.nextDueDate),
+  dataDeletedAt: company.dataDeletedAt,
+  puedeBorrarse: sePuedenBorrarLosDatos(company),
   createdAt: company.createdAt,
   plan: company.plan,
   employeesUsed: empleados,
@@ -258,6 +266,7 @@ const registerPayment = async (companyId, data, actorId) => {
       include: { plan: true },
     });
     if (!company) throw new Error('Empresa no encontrada');
+    if (company.dataDeletedAt) throw new Error(DATOS_BORRADOS);
 
     const paidAt = data.paidAt ? new Date(data.paidAt) : new Date();
     const meses = mesesCubiertos(data.monthsPaid);
@@ -303,6 +312,7 @@ const registerPayment = async (companyId, data, actorId) => {
 const setCompanyActive = async (companyId, active, actorId) => {
   const company = await prisma.company.findUnique({ where: { id: Number(companyId) } });
   if (!company) throw new Error('Empresa no encontrada');
+  if (company.dataDeletedAt) throw new Error(DATOS_BORRADOS);
 
   const actualizada = await prisma.company.update({
     where: { id: company.id },

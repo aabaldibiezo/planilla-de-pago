@@ -19,6 +19,7 @@ const worksiteRoutes = require('./routes/worksite.routes');
 const clientRoutes = require('./routes/client.routes');
 const statementRoutes = require('./routes/statement.routes');
 const holidayRoutes = require('./routes/holiday.routes');
+const companyRoutes = require('./routes/company.routes');
 const platformRoutes = require('./routes/platform.routes');
 const prisma = require('./lib/prisma');
 const copias = require('./services/copia.service');
@@ -106,6 +107,7 @@ app.use('/api/worksites', worksiteRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/statement', statementRoutes);
 app.use('/api/holidays', holidayRoutes);
+app.use('/api/company', companyRoutes);
 // Administración de la plataforma (súper administrador), separada de las
 // rutas de negocio que usan las empresas clientes.
 app.use('/api/platform', platformRoutes);

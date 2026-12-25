@@ -14,9 +14,7 @@ const DIAS_DE_AVISO = 2;
 /** Fecha sin hora, en UTC, para comparar vencimientos sin arrastrar husos. */
 const soloFecha = (valor) => {
   const fecha = new Date(valor);
-  return new Date(
-    Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate())
-  );
+  return new Date(Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate()));
 };
 
 /**
@@ -92,6 +90,24 @@ const vencimientoTrasPago = (vencimientoActual, fechaDePago = new Date(), meses 
 /** ¿El vencimiento ya pasó? El día del vencimiento todavía se considera al día. */
 const estaVencida = (nextDueDate, hoy = new Date()) => soloFecha(nextDueDate) < soloFecha(hoy);
 
+/** Meses que se guardan los datos de una empresa después de su vencimiento. */
+const MESES_DE_CONSERVACION = 2;
+
+/** Último día en que los datos se conservan si la empresa no vuelve a pagar. */
+const seConservaHasta = (nextDueDate) => {
+  let fecha = soloFecha(nextDueDate);
+  for (let i = 0; i < MESES_DE_CONSERVACION; i += 1) fecha = sumarUnMes(fecha);
+  return fecha;
+};
+
+/** Pasado el plazo la cuenta se cierra: nadie entra, ni a consultar. */
+const plazoCumplido = (company, hoy = new Date()) =>
+  soloFecha(hoy) > seConservaHasta(company.nextDueDate);
+
+/** ¿Se pueden borrar sus datos? Mientras esté al día o en plazo, nunca. */
+const sePuedenBorrarLosDatos = (company, hoy = new Date()) =>
+  !company.dataDeletedAt && plazoCumplido(company, hoy);
+
 /** Días que faltan para el vencimiento; negativo si ya pasó. */
 const diasHastaVencimiento = (nextDueDate, hoy = new Date()) =>
   Math.round((soloFecha(nextDueDate) - soloFecha(hoy)) / 86400000);
@@ -119,12 +135,12 @@ const debeAvisar = (company, hoy = new Date()) => {
  * "Por vencer" no es un estado almacenado: se deriva de la cercanía de la fecha.
  */
 const etiquetaDeEstado = (company, hoy = new Date()) => {
+  if (company.dataDeletedAt) return 'BORRADA';
+  if (plazoCumplido(company, hoy)) return 'CERRADA';
   // Desactivada a mano por el súper administrador: nadie de la empresa entra.
   if (company.isActive === false) return 'DESACTIVADA';
   if (company.status === 'READ_ONLY') return 'SUSPENDIDA';
-  return diasHastaVencimiento(company.nextDueDate, hoy) <= DIAS_DE_AVISO
-    ? 'POR_VENCER'
-    : 'ACTIVA';
+  return diasHastaVencimiento(company.nextDueDate, hoy) <= DIAS_DE_AVISO ? 'POR_VENCER' : 'ACTIVA';
 };
 
 module.exports = {
@@ -136,6 +152,10 @@ module.exports = {
   mesesCubiertos,
   vencimientoTrasPago,
   estaVencida,
+  MESES_DE_CONSERVACION,
+  seConservaHasta,
+  plazoCumplido,
+  sePuedenBorrarLosDatos,
   diasHastaVencimiento,
   debeAvisar,
   etiquetaDeEstado,

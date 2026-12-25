@@ -20,10 +20,12 @@ const SECCIONES = {
   statement: 'Estado de resultados',
   holidays: 'Feriados',
   auth: 'Cuenta',
+  company: 'Mis datos',
 };
 
 /** Descargas y archivos: se registran aunque sean GET. */
 const DESCARGAS = [
+  { patron: /^\/company\/export$/, texto: 'Descargó todos los datos de la empresa en Excel' },
   { patron: /^\/payments\/\d+\/pdf$/, texto: 'Descargó una boleta de pago' },
   { patron: /^\/payments\/\d+\/receipt$/, texto: 'Vio el recibo firmado de un pago' },
   { patron: /^\/payments\/monthly-report$/, texto: 'Descargó el reporte mensual de pagos' },

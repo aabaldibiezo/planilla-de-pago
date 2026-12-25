@@ -220,6 +220,13 @@ class Application {
                 }
                 pageModule = window.StatementPage;
                 break;
+            case 'mis-datos':
+                if (!window.auth?.isAdmin() || !window.auth.getUser()?.isOwner) {
+                    this.navigateTo('dashboard');
+                    return;
+                }
+                pageModule = window.MisDatosPage;
+                break;
             case 'password':
                 pageModule = window.PasswordPage;
                 break;

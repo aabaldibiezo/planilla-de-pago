@@ -5,6 +5,7 @@ const { PUBLIC_FIELDS } = require('./user.service');
 const { normalizePhone, isValidPhone, isEmailLike } = require('../lib/contact');
 const { findUserByEmail } = require('../lib/user-lookup');
 const { puedeEntrarAlPanelWeb } = require('../lib/admin-access');
+const { plazoCumplido } = require('../lib/subscription');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
@@ -48,7 +49,7 @@ const login = async (identifier, password, cliente = null) => {
     throw error;
   }
 
-  if (user.company && !user.company.isActive) {
+  if (user.company && (!user.company.isActive || plazoCumplido(user.company))) {
     const error = new Error(
       'El acceso de su empresa está suspendido. Comuníquese con el proveedor del sistema.'
     );

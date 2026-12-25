@@ -5,6 +5,7 @@ const {
   estaVencida,
   debeAvisar,
   diasHastaVencimiento,
+  plazoCumplido,
 } = require('../lib/subscription');
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -177,7 +178,7 @@ const enforceCompanyStatus = async (req, res, next) => {
       include: { plan: true },
     });
 
-    if (!company || !company.isActive) {
+    if (!company || !company.isActive || plazoCumplido(company)) {
       return res.status(403).json({
         success: false,
         error: 'El acceso de su empresa está suspendido. Comuníquese con el proveedor del sistema.',

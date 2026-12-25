@@ -2424,32 +2424,22 @@ button:disabled {
    ------------------------------------------------------------
    Aparece al primer 403 de solo lectura y ya no se quita: mientras
    la suscripción siga vencida, toda escritura va a fallar. Es fija
-   arriba de todo para que se vea al navegar entre secciones.
+   sobre el contenido para que se vea al navegar entre secciones, sin tapar
+   el botón del menú del celular.
    ============================================================ */
 
 .read-only-banner {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2000;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 10px;
-  padding: 10px 18px;
-  background: var(--warning-bg);
-  border-bottom: 1px solid var(--warning-border);
-  color: var(--warning);
+  margin-bottom: 20px;
+  padding: 12px 18px;
+  background: #fff7ed;
+  border: 1px solid var(--warning-border);
+  border-radius: 12px;
+  color: #9a3412;
   font-size: calc(14px * var(--escala-texto));
   font-weight: 500;
-  text-align: center;
-  backdrop-filter: blur(8px);
-}
-
-/* Empuja el contenido para que la franja no tape la barra superior. */
-body.has-read-only-banner {
-  padding-top: 42px;
 }
 
 /* --------------------------------------------------------------

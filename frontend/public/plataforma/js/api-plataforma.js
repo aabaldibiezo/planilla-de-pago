@@ -144,6 +144,11 @@
                 method: 'PATCH',
                 body: JSON.stringify({ active }),
             }),
+        borrarDatos: (id, name) =>
+            pedir(`/platform/companies/${id}/delete-data`, {
+                method: 'POST',
+                body: JSON.stringify({ name }),
+            }),
         cambiarPlan: (id, planId, reason) =>
             pedir(`/platform/companies/${id}/plan`, {
                 method: 'PATCH',

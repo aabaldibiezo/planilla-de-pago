@@ -9,10 +9,12 @@ const {
   tocaCopia,
   copiasSobrantes,
   ordenDeCarga,
+  quitarEmpresa,
 } = require('../lib/copias');
 const cloudinary = require('./cloudinary.service');
 
 const gunzip = promisify(zlib.gunzip);
+const comprimir = promisify(zlib.gzip);
 
 /**
  * Copias de seguridad de la base.
@@ -244,6 +246,53 @@ const crearSiToca = async (almacen = cloudinary, cliente = prisma) => {
   return tocaCopia(ultima && ultima.fecha) ? crear(almacen, cliente) : null;
 };
 
+/** Vuelve a armar una copia a partir de lo que devuelve `leer`. */
+const rearmar = ({ cabecera, contenido }) => {
+  const partes = [JSON.stringify(cabecera)];
+  for (const [tabla, lineas] of contenido) {
+    partes.push(JSON.stringify({ tabla, filas: lineas.length }), ...lineas);
+  }
+  return comprimir(`${partes.join('\n')}\n`);
+};
+
+let depurando = null;
+
+/**
+ * Quita de las copias guardadas los datos de las empresas ya borradas. Si se
+ * corta a la mitad se repite entera la próxima vez, sin daño: la marca se pone
+ * recién cuando todas las copias quedaron limpias.
+ */
+const depurar = (almacen = cloudinary, cliente = prisma) => {
+  const trabajo = async () => {
+    const pendientes = await cliente.company.findMany({
+      where: { dataDeletedAt: { not: null }, backupsPurgedAt: null },
+      select: { id: true },
+    });
+    if (!pendientes.length || !almacen.configured()) return 0;
+    if (enCurso) await enCurso;
+
+    for (const { nombre } of await listar(almacen)) {
+      const { cabecera, contenido } = await leer(await almacen.downloadPrivate(nombre));
+      const limpio = pendientes.reduce((mapa, { id }) => quitarEmpresa(mapa, id), contenido);
+      const datos = await rearmar({ cabecera, contenido: limpio });
+      await leer(datos);
+      await almacen.uploadPrivate(datos, nombre, { reemplazar: true });
+    }
+    await cliente.company.updateMany({
+      where: { id: { in: pendientes.map((c) => c.id) } },
+      data: { backupsPurgedAt: new Date() },
+    });
+    console.log(`Copias depuradas: ${pendientes.length} empresa(s) quitada(s).`);
+    return pendientes.length;
+  };
+  if (!depurando) {
+    depurando = trabajo().finally(() => {
+      depurando = null;
+    });
+  }
+  return depurando;
+};
+
 /**
  * Revisa al arrancar y cada hora mientras el servidor está despierto. El
  * servidor gratuito se duerme sin uso, pero entonces tampoco hay cambios que
@@ -251,7 +300,10 @@ const crearSiToca = async (almacen = cloudinary, cliente = prisma) => {
  */
 const programar = () => {
   const intentar = () =>
-    crearSiToca().catch((error) => console.error('No se pudo hacer la copia:', error.message));
+    crearSiToca()
+      .catch((error) => console.error('No se pudo hacer la copia:', error.message))
+      .then(() => depurar())
+      .catch((error) => console.error('No se pudieron depurar las copias:', error.message));
   setTimeout(intentar, 60 * 1000).unref();
   setInterval(intentar, 60 * 60 * 1000).unref();
 };
@@ -264,5 +316,6 @@ module.exports = {
   listar,
   crear,
   crearSiToca,
+  depurar,
   programar,
 };

@@ -157,6 +157,10 @@ model Company {
   /// feriado trabajado. 2 = pago doble.
   extraDayFactor Decimal @default(2) @db.Decimal(4, 2)
 
+  /// Datos borrados al dejar el servicio, y quitados también de las copias.
+  dataDeletedAt   DateTime?
+  backupsPurgedAt DateTime?
+
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

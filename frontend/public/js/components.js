@@ -134,12 +134,39 @@
             'Su suscripción está vencida. Puede consultar su información, pero no registrar cambios.';
 
         banner.append(icono, texto);
-        document.body.prepend(banner);
-        document.body.classList.add('has-read-only-banner');
+        document.getElementById('page-content')?.before(banner);
+    }
+
+    /** Fecha guardada sin hora ("2027-04-21T00:00:00Z") como "21 de abril de 2027". */
+    const fechaDeCalendario = (valor) =>
+        valor
+            ? new Date(`${String(valor).slice(0, 10)}T12:00:00`).toLocaleDateString('es-BO', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+              })
+            : '';
+
+    /** Al entrar con la suscripción vencida, avisa hasta cuándo se guardan los datos. */
+    async function avisarSiVencio() {
+        // El aviso puede ser de otra persona que entró antes en este navegador.
+        document.getElementById('read-only-banner')?.remove();
+        try {
+            const { data } = await window.api.get('/company/status');
+            if (!data.vencida) return;
+            const descarga = data.puedeDescargar ? ' Puede descargarlos en "Mis datos".' : '';
+            showReadOnlyBanner(
+                `Cuenta en solo lectura por falta de pago. Sus datos se conservan hasta el ${fechaDeCalendario(data.conservaHasta)}.${descarga}`
+            );
+        } catch {
+            // Sin conexión: el servidor igual bloquea los cambios.
+        }
     }
 
     window.UI = {
         escapeHtml,
+        fechaDeCalendario,
+        avisarSiVencio,
         enhanceEmployeeSelect,
         showReadOnlyBanner,
         enhanceEmployeeSelectors(root = document) {

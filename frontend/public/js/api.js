@@ -447,6 +447,24 @@ class ApiClient {
         return this.delete(`/statement/entries/${id}`);
     }
 
+    /** Excel con todos los datos de la empresa (solo el gerente general). */
+    async descargarDatosEmpresa() {
+        const response = await fetch(`${this.baseUrl}/company/export`, {
+            headers: { Authorization: `Bearer ${this.token}` },
+        });
+        if (!response.ok) {
+            const cuerpo = await response.json().catch(() => null);
+            throw new Error(cuerpo?.error || 'No se pudo preparar el archivo. Intente de nuevo.');
+        }
+
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `datos-empresa-${new Date().toLocaleDateString('en-CA')}.xlsx`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+
     async downloadMonthlyReport(month, year) {
         const response = await fetch(
             `${this.baseUrl}/payments/monthly-report?month=${month}&year=${year}`,

@@ -59,17 +59,47 @@ const deleteImage = async (publicId) => {
   await cloudinary.uploader.destroy(publicId, { resource_type: 'image', invalidate: true });
 };
 
+/** Borra varios archivos públicos, de a cien, que es lo que acepta la API. */
+const deleteMany = async (publicIds, tipo) => {
+  if (!publicIds.length) return;
+  if (!configured()) throw new Error('Cloudinary no está configurado');
+  configure();
+  for (let i = 0; i < publicIds.length; i += 100) {
+    try {
+      await cloudinary.api.delete_resources(publicIds.slice(i, i + 100), {
+        resource_type: tipo,
+        type: 'upload',
+        invalidate: true,
+      });
+    } catch (error) {
+      throw new Error(
+        error?.error?.message || error?.message || 'No se pudieron borrar las fotos',
+        {
+          cause: error,
+        }
+      );
+    }
+  }
+};
+
+/** Identificador de un archivo `raw` (una boleta) a partir de su dirección. */
+const publicIdFromUrl = (url) => {
+  const partes = /\/raw\/upload\/(?:v\d+\/)?([^?]+)/.exec(url || '');
+  return partes ? decodeURIComponent(partes[1]) : null;
+};
+
 // --------------- Archivos privados (copias de seguridad) ---------------
 // `authenticated` exige una firma hecha con la clave secreta para descargar.
 
 const PRIVADO = { resource_type: 'raw', type: 'authenticated' };
 
-const uploadPrivate = (datos, publicId) => {
+const uploadPrivate = (datos, publicId, { reemplazar = false } = {}) => {
   configure();
   return new Promise((resolver, rechazar) => {
     cloudinary.uploader
-      .upload_stream({ ...PRIVADO, public_id: publicId, overwrite: false }, (error, resultado) =>
-        error ? rechazar(new Error(error.message)) : resolver(resultado)
+      .upload_stream(
+        { ...PRIVADO, public_id: publicId, overwrite: reemplazar },
+        (error, resultado) => (error ? rechazar(new Error(error.message)) : resolver(resultado))
       )
       .end(datos);
   });
@@ -113,6 +143,8 @@ module.exports = {
   uploadPdf,
   uploadImage,
   deleteImage,
+  deleteMany,
+  publicIdFromUrl,
   uploadPrivate,
   downloadPrivate,
   listPrivate,

@@ -15,6 +15,17 @@
         POR_VENCER: { etiqueta: 'Por vencer', clase: 'estado-por-vencer' },
         SUSPENDIDA: { etiqueta: 'Solo lectura', clase: 'estado-suspendida' },
         DESACTIVADA: { etiqueta: 'Desactivada', clase: 'estado-desactivada' },
+        CERRADA: { etiqueta: 'Cerrada', clase: 'estado-suspendida' },
+        BORRADA: { etiqueta: 'Datos borrados', clase: 'estado-desactivada' },
+    };
+
+    /** Estados en los que la empresa no está pagando. */
+    const SIN_INGRESO = ['SUSPENDIDA', 'DESACTIVADA', 'CERRADA', 'BORRADA'];
+
+    const TEXTO_ACCESO = {
+        SUSPENDIDA: 'Pueden entrar solo a consultar. El gerente puede descargar sus datos en Excel.',
+        DESACTIVADA: 'Nadie puede entrar, tampoco a descargar sus datos. Los datos se conservan.',
+        CERRADA: 'La cuenta se cerró: nadie de la empresa puede entrar.',
     };
 
     /** Pago anual: 12 meses pagados + 2 de regalo. */
@@ -175,7 +186,7 @@
         // Solo se factura lo que no está suspendido: una empresa en solo
         // lectura no está generando ingreso este mes.
         const recurrente = empresas
-            .filter((empresa) => empresa.statusLabel !== 'SUSPENDIDA' && empresa.statusLabel !== 'DESACTIVADA')
+            .filter((empresa) => !SIN_INGRESO.includes(empresa.statusLabel))
             .reduce((suma, empresa) => suma + Number(empresa.plan.monthlyPriceUsd), 0);
 
         const tarjetas = [
@@ -183,7 +194,7 @@
             { etiqueta: 'Por vencer', valor: contar('POR_VENCER'), modificador: 'indicador-warn' },
             {
                 etiqueta: 'Sin pagar o desactivadas',
-                valor: contar('SUSPENDIDA') + contar('DESACTIVADA'),
+                valor: contar('SUSPENDIDA') + contar('DESACTIVADA') + contar('CERRADA'),
                 modificador: 'indicador-danger',
             },
             { etiqueta: 'Ingreso mensual', valor: dolares(recurrente), modificador: '' },
@@ -208,7 +219,7 @@
             .filter((empresa) => empresa.name.toLocaleLowerCase('es').includes(textoBusqueda))
             // Lo urgente primero: solo lectura, luego por vencer, luego activas.
             .sort((a, b) => {
-                const orden = { SUSPENDIDA: 0, POR_VENCER: 1, ACTIVA: 2, DESACTIVADA: 3 };
+                const orden = { CERRADA: 0, SUSPENDIDA: 1, POR_VENCER: 2, ACTIVA: 3, DESACTIVADA: 4, BORRADA: 5 };
                 if (orden[a.statusLabel] !== orden[b.statusLabel]) {
                     return orden[a.statusLabel] - orden[b.statusLabel];
                 }
@@ -230,6 +241,8 @@
                         SUSPENDIDA: 'fila-suspendida',
                         POR_VENCER: 'fila-por-vencer',
                         DESACTIVADA: 'fila-desactivada',
+                        CERRADA: 'fila-suspendida',
+                        BORRADA: 'fila-desactivada',
                     }[empresa.statusLabel] || '';
 
                 // Marca el uso al tope para que se vea sin leer los números.
@@ -289,6 +302,17 @@
         const precio = Number(empresa.plan.monthlyPriceUsd);
         const activa = empresa.isActive !== false;
 
+        if (empresa.dataDeletedAt) {
+            abrirLateral(
+                empresa.name,
+                'Datos borrados',
+                `<p>Los datos de esta empresa se borraron el ${fechaLarga(empresa.dataDeletedAt)}.
+                 Solo queda su nombre y lo que le pagó a usted: ${escapar(dolares(totalCobrado))} en total.</p>
+                 <p class="dato-secundario">Si vuelve, regístrela como empresa nueva.</p>`
+            );
+            return;
+        }
+
         abrirLateral(
             empresa.name,
             contacto(empresa),
@@ -299,9 +323,8 @@
           <span class="estado ${ESTADOS[empresa.statusLabel].clase}">${ESTADOS[empresa.statusLabel].etiqueta}</span>
           <div class="dato-secundario" style="margin-top:6px">
             ${
-                activa
-                    ? 'Su administrador y su personal pueden entrar.'
-                    : 'Nadie de la empresa puede entrar. Sus datos se conservan.'
+                TEXTO_ACCESO[empresa.statusLabel] ||
+                'Su administrador y su personal pueden entrar.'
             }
           </div>
         </div>
@@ -310,6 +333,18 @@
           ${activa ? 'Desactivar' : 'Reactivar'}
         </button>
       </div>
+      ${
+          empresa.puedeBorrarse
+              ? `
+      <div class="zona-cuenta" style="margin-top:12px">
+        <div class="dato-secundario">
+          Pasaron los 2 meses desde el vencimiento. Ya puede borrar sus datos para siempre.
+        </div>
+        <button type="button" class="boton boton-peligro" data-borrar-datos="${empresa.id}"
+                data-nombre="${escapar(empresa.name)}">Borrar datos</button>
+      </div>`
+              : `<p class="dato-secundario" style="margin-top:8px">Si no vuelve a pagar, sus datos se conservan hasta el ${fechaLarga(empresa.conservaHasta)}.</p>`
+      }
 
       <div class="resumen-suscripcion" style="margin-top:18px">
         <div>
@@ -943,6 +978,28 @@
             activa ? `${resultado.name} quedó desactivada.` : `${resultado.name} volvió a estar activa.`,
             false
         );
+    });
+
+    // Borrado definitivo: hay que escribir el nombre de la empresa.
+    document.getElementById('lateral-cuerpo').addEventListener('click', async (evento) => {
+        const boton = evento.target.closest('[data-borrar-datos]');
+        if (!boton) return;
+
+        const { nombre } = boton.dataset;
+        const escrito = window.prompt(
+            `Se borrarán PARA SIEMPRE los empleados, asistencia, sueldos, contratos y fotos de "${nombre}", también de las copias de seguridad. No se puede deshacer.\n\nPara confirmar, escriba el nombre de la empresa:`
+        );
+        if (escrito === null) return;
+
+        boton.disabled = true;
+        const resultado = await intentar(() => api.borrarDatos(Number(boton.dataset.borrarDatos), escrito));
+        if (!resultado) {
+            boton.disabled = false;
+            return;
+        }
+        cerrarLateral();
+        await cargarEmpresas();
+        avisar(`Se borraron los datos de ${resultado.name}.`, false);
     });
 
     // Restablecer el acceso de un administrador: genera una contraseña temporal

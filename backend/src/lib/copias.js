@@ -84,7 +84,62 @@ const ordenDeCarga = (tablas, referencias) => {
   return orden;
 };
 
+/**
+ * Quita de una copia los datos de una empresa que se fue. Conserva su ficha,
+ * sin contacto, y sus pagos de suscripción, igual que el borrado en la base.
+ * Las demás filas quedan tal cual, sin volver a escribirlas.
+ *
+ * @param {Map<string, string[]>} contenido filas JSON de cada tabla
+ */
+const quitarEmpresa = (contenido, companyId) => {
+  const idsDe = (tabla, propia) =>
+    new Set(
+      (contenido.get(tabla) || [])
+        .map((linea) => JSON.parse(linea))
+        .filter(propia)
+        .map((fila) => fila.id)
+    );
+  const deLaEmpresa = (fila) => fila.companyId === companyId;
+  const usuarios = idsDe('User', deLaEmpresa);
+  const clientes = idsDe('Client', deLaEmpresa);
+  const contratos = idsDe('Contract', (fila) => clientes.has(fila.clientId));
+  const pagos = idsDe('Payment', (fila) => usuarios.has(fila.userId));
+
+  const limpio = new Map();
+  for (const [tabla, lineas] of contenido) {
+    if (tabla === 'SubscriptionPayment') {
+      limpio.set(tabla, lineas);
+    } else if (tabla === 'Company') {
+      limpio.set(
+        tabla,
+        lineas.map((linea) => {
+          const fila = JSON.parse(linea);
+          if (fila.id !== companyId) return linea;
+          return JSON.stringify({ ...fila, contactEmail: null, contactPhone: null, taxId: null });
+        })
+      );
+    } else {
+      limpio.set(
+        tabla,
+        lineas.filter((linea) => {
+          const fila = JSON.parse(linea);
+          return !(
+            deLaEmpresa(fila) ||
+            usuarios.has(fila.userId) ||
+            usuarios.has(fila.actorId) ||
+            clientes.has(fila.clientId) ||
+            contratos.has(fila.contractId) ||
+            pagos.has(fila.paymentId)
+          );
+        })
+      );
+    }
+  }
+  return limpio;
+};
+
 module.exports = {
+  quitarEmpresa,
   HORAS_ENTRE_COPIAS,
   PREFIJO,
   nombreDeCopia,

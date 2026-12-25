@@ -73,6 +73,16 @@ router.patch(
   controller.setCompanyActive
 );
 
+// Irreversible: exige el plazo cumplido y el nombre exacto de la empresa.
+router.post(
+  '/companies/:id/delete-data',
+  [
+    param('id').isInt({ min: 1 }),
+    body('name').isString().trim().notEmpty().withMessage('Indique el nombre de la empresa'),
+  ],
+  controller.deleteCompanyData
+);
+
 router.patch(
   '/companies/:id/plan',
   [
