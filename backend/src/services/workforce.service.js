@@ -43,6 +43,31 @@ const assertNoConflict = async (tx, companyId, input, excludeId) => {
   }
 };
 
+/**
+ * Un pago ya hecho no se recalcula: lo que se agregue a ese mes después
+ * quedaría aprobado y nunca se cobraría ni se descontaría.
+ */
+const assertMesSinPagar = async (tx, companyId, userId, fecha) => {
+  const dia = dateOnly(fecha);
+  const pago = await tx.payment.findFirst({
+    where: {
+      ...scope('payment', companyId),
+      userId: Number(userId),
+      month: dia.getUTCMonth() + 1,
+      year: dia.getUTCFullYear(),
+    },
+    select: { id: true },
+  });
+  if (pago) {
+    throw new Error(
+      'La planilla de ese mes ya fue pagada a esta persona. Debe registrarlo con fecha de un mes sin pagar.'
+    );
+  }
+};
+
+/** El tiempo libre y lo no remunerado no pasan por la planilla. */
+const sePaga = (paymentMode) => !['TIME_OFF', 'UNPAID'].includes(paymentMode);
+
 const createOvertime = async (companyId, input, actorId) => {
   const user = await prisma.user.findFirst({
     where: { id: Number(input.userId), ...scope('user', companyId) },
@@ -56,6 +81,9 @@ const createOvertime = async (companyId, input, actorId) => {
 
   return prisma.$transaction(async (tx) => {
     await assertNoConflict(tx, companyId, { ...input, userId: user.id });
+    if (sePaga(input.paymentMode)) {
+      await assertMesSinPagar(tx, companyId, user.id, input.workDate);
+    }
 
     return tx.overtime.create({
       data: {
@@ -86,6 +114,9 @@ const approveOvertime = (companyId, id, status, actorId) =>
     if (!current) throw new Error('Hora extra no encontrada');
     if (current.status !== 'PENDING') {
       throw new Error('Solo se puede decidir una hora extra pendiente');
+    }
+    if (status === 'APPROVED' && sePaga(current.paymentMode)) {
+      await assertMesSinPagar(tx, companyId, current.userId, current.workDate);
     }
 
     const row = await tx.overtime.update({
@@ -151,6 +182,9 @@ const updateOvertime = async (companyId, id, input) =>
       { userId, workDate: input.workDate || current.workDate, startTime, endTime },
       current.id
     );
+    if (sePaga(paymentMode)) {
+      await assertMesSinPagar(tx, companyId, userId, input.workDate || current.workDate);
+    }
 
     let fixedAmount = current.fixedAmount;
     if (input.fixedAmount !== undefined) {
@@ -199,6 +233,7 @@ const createDiscount = async (companyId, input, actorId) => {
   if (input.type === 'UNJUSTIFIED_DELAY') {
     throw new Error('Los retrasos se descuentan automáticamente y no deben duplicarse manualmente');
   }
+  await assertMesSinPagar(prisma, companyId, user.id, input.discountDate);
 
   return prisma.discount.create({
     data: {
@@ -223,6 +258,9 @@ const approveDiscount = (companyId, id, status, actorId) =>
     if (!current) throw new Error('Descuento no encontrado');
     if (current.status !== 'PENDING' || current.paymentId) {
       throw new Error('Solo se puede decidir un descuento pendiente y no aplicado');
+    }
+    if (status === 'APPROVED') {
+      await assertMesSinPagar(tx, companyId, current.userId, current.discountDate);
     }
 
     return tx.discount.update({

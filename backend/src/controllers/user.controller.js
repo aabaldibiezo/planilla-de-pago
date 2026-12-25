@@ -42,7 +42,7 @@ const create = async (req, res, next) => {
     if (/ya está registrado/.test(error.message)) {
       return res.status(409).json({ success: false, error: error.message });
     }
-    if (/Indique el correo|El celular debe/.test(error.message)) {
+    if (/Indique el correo|El celular debe|contraseña debe|horario|Las horas deben|entrada y salida/.test(error.message)) {
       return res.status(400).json({ success: false, error: error.message });
     }
     // El límite del plan lleva código propio para que el panel muestre el
@@ -85,7 +85,7 @@ const update = async (req, res, next) => {
     if (/ya está registrado/.test(error.message)) {
       return res.status(409).json({ success: false, error: error.message });
     }
-    if (/El celular debe/.test(error.message)) {
+    if (/Indique el correo|El celular debe|contraseña debe|horario|Las horas deben|entrada y salida/.test(error.message)) {
       return res.status(400).json({ success: false, error: error.message });
     }
     // Reactivar a un empleado dado de baja ocupa cupo del plan igual que un alta.

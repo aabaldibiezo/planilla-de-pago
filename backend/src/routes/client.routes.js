@@ -5,6 +5,7 @@ const {
   authenticate,
   requireAdmin,
   blockUntilPasswordChanged,
+  requireCompanyContext,
   enforceCompanyStatus,
 } = require('../middleware/auth');
 
@@ -13,7 +14,13 @@ const router = Router();
 // Misma cadena que el resto de las rutas de negocio. `enforceCompanyStatus`
 // deja pasar las lecturas y bloquea las escrituras si la suscripción venció,
 // sin necesidad de distinguirlas acá: lo hace por método HTTP.
-router.use(authenticate, blockUntilPasswordChanged, enforceCompanyStatus, requireAdmin);
+router.use(
+  authenticate,
+  blockUntilPasswordChanged,
+  requireCompanyContext,
+  enforceCompanyStatus,
+  requireAdmin
+);
 
 const MODALIDADES = ['ANTICIPADO', 'POSTERIOR'];
 

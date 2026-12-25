@@ -24,8 +24,16 @@ router.post(
     // Opcional solo para el temporal sin acceso; el servicio lo exige al resto.
     body('email').optional({ values: 'falsy' }).isEmail().withMessage('Email válido requerido'),
     body('password').optional().isLength({ min: 6 }).withMessage('Contraseña mínimo 6 caracteres'),
-    body('firstName').notEmpty().withMessage('Nombre requerido'),
-    body('lastName').notEmpty().withMessage('Apellido requerido'),
+    body('firstName')
+      .notEmpty()
+      .withMessage('Nombre requerido')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
+    body('lastName')
+      .notEmpty()
+      .withMessage('Apellido requerido')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
     body('role')
       .optional()
       .isIn(['ADMIN', 'EMPLOYEE'])
@@ -33,8 +41,14 @@ router.post(
     body('employeeType')
       .isIn(['FIJO', 'TEMPORAL'])
       .withMessage('Tipo de empleado debe ser FIJO o TEMPORAL'),
-    body('monthlySalary').optional().isFloat({ min: 0 }).withMessage('Salario mensual debe ser >= 0'),
-    body('monthlyHours').optional().isFloat({ min: 1 }).withMessage('Horas mensuales deben ser >= 1'),
+    body('monthlySalary')
+      .optional()
+      .isFloat({ min: 0 })
+      .withMessage('Salario mensual debe ser >= 0'),
+    body('monthlyHours')
+      .optional()
+      .isFloat({ min: 1 })
+      .withMessage('Horas mensuales deben ser >= 1'),
     body('dailyWage').optional().isFloat({ min: 0 }).withMessage('El pago por día debe ser >= 0'),
     body('scheduledEntryTime')
       .matches(/^([01]\d|2[0-3]):([0-5]\d)$/)
@@ -54,8 +68,18 @@ router.put(
   [
     body('email').optional().isEmail().withMessage('Email válido requerido'),
     body('password').optional().isLength({ min: 6 }).withMessage('Contraseña mínimo 6 caracteres'),
-    body('firstName').optional().notEmpty().withMessage('Nombre no puede estar vacío'),
-    body('lastName').optional().notEmpty().withMessage('Apellido no puede estar vacío'),
+    body('firstName')
+      .optional()
+      .notEmpty()
+      .withMessage('Nombre no puede estar vacío')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
+    body('lastName')
+      .optional()
+      .notEmpty()
+      .withMessage('Apellido no puede estar vacío')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
     body('role')
       .optional()
       .isIn(['ADMIN', 'EMPLOYEE'])

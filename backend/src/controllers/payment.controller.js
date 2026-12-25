@@ -71,7 +71,7 @@ const pay = async (req, res, next) => {
     if (error.name === 'AdminAccessError') {
       return res.status(403).json({ success: false, error: error.message, code: error.code });
     }
-    if (error.message.includes('ya se ha registrado') || error.message.includes('no encontrado')) {
+    if (/ya se ha registrado|no encontrado|todavía no empezó/i.test(error.message)) {
       return res.status(400).json({ success: false, error: error.message });
     }
     next(error);

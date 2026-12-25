@@ -130,3 +130,53 @@ test('al panel web entran gerente general y administrativos, no el personal', ()
   assert.equal(puedeEntrarAlPanelWeb(empleado), false);
   assert.equal(puedeEntrarAlPanelWeb({ role: 'SUPER_ADMIN' }), true);
 });
+
+// --------------- Su propia cuenta ---------------
+
+const conSueldo = {
+  ...admin,
+  monthlySalary: '2400',
+  monthlyHours: '240',
+  dailyWage: '0',
+  employeeType: 'FIJO',
+};
+
+test('un administrativo no puede cambiarse el sueldo ni el puesto', () => {
+  assert.throws(
+    () => assertPuedeGestionar(admin, conSueldo, { cambios: { monthlySalary: 9000 } }),
+    /sueldo/
+  );
+  assert.throws(
+    () => assertPuedeGestionar(admin, conSueldo, { cambios: { monthlyHours: 100 } }),
+    /sueldo/
+  );
+  assert.throws(
+    () => assertPuedeGestionar(admin, conSueldo, { cambios: { role: 'EMPLOYEE' } }),
+    /puesto/
+  );
+});
+
+test('un administrativo sí puede corregir su nombre reenviando el mismo sueldo', () => {
+  assert.doesNotThrow(() =>
+    assertPuedeGestionar(admin, conSueldo, {
+      cambios: { firstName: 'Ana', monthlySalary: 2400, role: 'ADMIN' },
+    })
+  );
+});
+
+test('el gerente general sí cambia el sueldo de un administrativo', () => {
+  assert.doesNotThrow(() =>
+    assertPuedeGestionar(dueno, conSueldo, { cambios: { monthlySalary: 9000 } })
+  );
+});
+
+test('editar con isActive=false cuenta como desactivar', () => {
+  assert.throws(
+    () => assertPuedeGestionar(dueno, dueno, { cambios: { isActive: false } }),
+    /desactivar/
+  );
+  assert.throws(
+    () => assertPuedeGestionar(admin, conSueldo, { cambios: { isActive: false } }),
+    /desactivar/
+  );
+});

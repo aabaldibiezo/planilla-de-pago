@@ -37,15 +37,26 @@ const assertPuedeCrear = (actor, rol = 'EMPLOYEE') => {
   }
 };
 
+/** Lo que define cuánto cobra una persona. */
+const CAMPOS_DE_PAGO = ['monthlySalary', 'monthlyHours', 'dailyWage'];
+
+const cambiaSuPago = (objetivo, cambios) =>
+  CAMPOS_DE_PAGO.some(
+    (campo) => cambios[campo] !== undefined && Number(cambios[campo]) !== Number(objetivo[campo])
+  ) ||
+  (cambios.employeeType !== undefined && cambios.employeeType !== objetivo.employeeType);
+
 /**
  * ¿Puede modificar a `objetivo`? `cambios` es lo que se quiere guardar.
  * `accion` distingue editar de desactivar o restablecer la contraseña.
  */
 const assertPuedeGestionar = (actor, objetivo, { accion = 'editar', cambios = {} } = {}) => {
   const esElMismo = actor && objetivo && actor.id === objetivo.id;
+  // Guardar "inactivo" desde la edición es lo mismo que desactivar.
+  const desactiva = accion === 'desactivar' || cambios.isActive === false;
 
   if (objetivo.isOwner) {
-    if (accion === 'desactivar') {
+    if (desactiva) {
       throw new AdminAccessError('La cuenta del gerente general no se puede desactivar');
     }
     if (cambios.role && cambios.role !== 'ADMIN') {
@@ -65,8 +76,18 @@ const assertPuedeGestionar = (actor, objetivo, { accion = 'editar', cambios = {}
   if (esElMismo && cambios.role === 'ADMIN' && objetivo.role !== 'ADMIN') {
     throw new AdminAccessError('Solo el gerente general puede crear administradores');
   }
-  if (esElMismo && accion === 'desactivar') {
+  if (esElMismo && desactiva) {
     throw new AdminAccessError('No puede desactivar su propia cuenta');
+  }
+  // A los administrativos los paga el gerente general: nadie fija lo que él
+  // mismo cobra, ni deja de ser administrador por su cuenta.
+  if (esElMismo && objetivo.role === 'ADMIN') {
+    if (cambiaSuPago(objetivo, cambios)) {
+      throw new AdminAccessError('Solo el gerente general puede cambiar su sueldo');
+    }
+    if (cambios.role && cambios.role !== 'ADMIN') {
+      throw new AdminAccessError('Solo el gerente general puede cambiar su puesto');
+    }
   }
 };
 

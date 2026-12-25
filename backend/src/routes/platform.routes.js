@@ -46,8 +46,18 @@ router.post(
       .isEmail()
       .withMessage('Correo del administrador inválido'),
     body('adminPhone').optional({ values: 'falsy' }).trim().isLength({ max: 20 }),
-    body('adminFirstName').trim().notEmpty().withMessage('Nombre del administrador requerido'),
-    body('adminLastName').trim().notEmpty().withMessage('Apellido del administrador requerido'),
+    body('adminFirstName')
+      .trim()
+      .notEmpty()
+      .withMessage('Nombre del administrador requerido')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
+    body('adminLastName')
+      .trim()
+      .notEmpty()
+      .withMessage('Apellido del administrador requerido')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
   ],
   controller.createCompany
 );
@@ -123,8 +133,18 @@ router.post(
   '/super-admins',
   [
     body('email').isEmail().withMessage('Correo válido requerido'),
-    body('firstName').trim().notEmpty().withMessage('Nombre requerido'),
-    body('lastName').trim().notEmpty().withMessage('Apellido requerido'),
+    body('firstName')
+      .trim()
+      .notEmpty()
+      .withMessage('Nombre requerido')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
+    body('lastName')
+      .trim()
+      .notEmpty()
+      .withMessage('Apellido requerido')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
   ],
   controller.createSuperAdmin
 );

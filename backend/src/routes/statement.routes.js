@@ -5,6 +5,7 @@ const {
   authenticate,
   requireAdmin,
   blockUntilPasswordChanged,
+  requireCompanyContext,
   enforceCompanyStatus,
 } = require('../middleware/auth');
 
@@ -13,7 +14,13 @@ const router = Router();
 // Misma cadena que el resto de las rutas de negocio. `enforceCompanyStatus`
 // distingue lectura de escritura por método HTTP, así que con la suscripción
 // vencida el estado se puede consultar pero no cargar gastos.
-router.use(authenticate, blockUntilPasswordChanged, enforceCompanyStatus, requireAdmin);
+router.use(
+  authenticate,
+  blockUntilPasswordChanged,
+  requireCompanyContext,
+  enforceCompanyStatus,
+  requireAdmin
+);
 
 const MES = { min: 1, max: 12 };
 const ANIO = { min: 2020, max: 2100 };

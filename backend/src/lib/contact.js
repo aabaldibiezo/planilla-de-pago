@@ -16,10 +16,13 @@ const normalizePhone = (valor) => {
   return digitos || null;
 };
 
+/** Correo como dato de acceso: sin espacios y en minúsculas. */
+const normalizeEmail = (valor) => String(valor ?? '').trim().toLowerCase() || null;
+
 /** ¿Lo escrito en el campo de acceso es un correo (y no un celular)? */
 const isEmailLike = (valor) => String(valor || '').includes('@');
 
 /** Celular boliviano: 8 dígitos, empieza en 6 o 7. */
 const isValidPhone = (valor) => /^[67]\d{7}$/.test(normalizePhone(valor) || '');
 
-module.exports = { normalizePhone, isEmailLike, isValidPhone };
+module.exports = { normalizePhone, normalizeEmail, isEmailLike, isValidPhone };

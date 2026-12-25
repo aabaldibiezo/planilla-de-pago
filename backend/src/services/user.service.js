@@ -6,7 +6,8 @@ const scheduleService = require('./schedule.service');
 const emailService = require('./email.service');
 const { generateTemporaryPassword, assertPasswordStrength } = require('../lib/credentials');
 const { scope } = require('../lib/tenant');
-const { normalizePhone, isValidPhone } = require('../lib/contact');
+const { normalizePhone, normalizeEmail, isValidPhone } = require('../lib/contact');
+const { findUserByEmail } = require('../lib/user-lookup');
 const { filtroDeVisibles, assertPuedeCrear, assertPuedeGestionar } = require('../lib/admin-access');
 
 /** Campos expuestos por la API; nunca incluye el hash de la contraseña. */
@@ -141,7 +142,7 @@ const create = async (companyId, data, actorId, actor = null) => {
   // solo con el correo: repetirlo entre empresas volvería ambigua la sesión.
   // Por eso esta búsqueda NO se acota por empresa.
   if (data.email) {
-    const existing = await prisma.user.findUnique({ where: { email: data.email } });
+    const existing = await findUserByEmail(data.email);
     if (existing) {
       throw new Error('El email ya está registrado');
     }
@@ -173,7 +174,7 @@ const create = async (companyId, data, actorId, actor = null) => {
     const created = await tx.user.create({
       data: {
         companyId,
-        email: data.email || null,
+        email: normalizeEmail(data.email),
         password: hashedPassword,
         firstName: data.firstName,
         lastName: data.lastName,
@@ -255,7 +256,11 @@ const update = async (companyId, id, data, actorId, actor = null) => {
   if (actor) assertPuedeGestionar(actor, existingUser, { cambios: data });
 
   const updateData = {};
-  if (data.email !== undefined) updateData.email = data.email;
+  if (data.email !== undefined) {
+    const otro = await findUserByEmail(data.email);
+    if (otro && otro.id !== existingUser.id) throw new Error('El email ya está registrado');
+    updateData.email = normalizeEmail(data.email);
+  }
   if (data.firstName !== undefined) updateData.firstName = data.firstName;
   if (data.lastName !== undefined) updateData.lastName = data.lastName;
   if (data.role !== undefined) updateData.role = data.role;
@@ -295,6 +300,10 @@ const update = async (companyId, id, data, actorId, actor = null) => {
     const phone = normalizePhone(data.phone);
     if (phone && !isValidPhone(phone)) {
       throw new Error('El celular debe tener 8 dígitos y empezar en 6 o 7');
+    }
+    // Quien entra solo con su celular no puede quedarse sin él.
+    if (!phone && existingUser.phone && !(updateData.email ?? existingUser.email)) {
+      throw new Error('El celular debe quedar cargado: es con lo que esta persona entra al sistema');
     }
     if (phone && phone !== existingUser.phone) {
       const ocupado = await prisma.user.findUnique({ where: { phone } });

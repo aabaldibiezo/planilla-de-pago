@@ -72,7 +72,10 @@ const updateProfile = async (req, res, next) => {
 
     res.json({ success: true, data: user });
   } catch (error) {
-    if (error.message.includes('No se enviaron datos')) {
+    if (/ya está registrado/.test(error.message)) {
+      return res.status(409).json({ success: false, error: error.message });
+    }
+    if (/No se enviaron datos|El celular debe/.test(error.message)) {
       return res.status(400).json({ success: false, error: error.message });
     }
     next(error);

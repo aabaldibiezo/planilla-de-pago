@@ -2,7 +2,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../lib/prisma');
 const { PUBLIC_FIELDS } = require('./user.service');
-const { normalizePhone, isEmailLike } = require('../lib/contact');
+const { normalizePhone, isValidPhone, isEmailLike } = require('../lib/contact');
+const { findUserByEmail } = require('../lib/user-lookup');
 const { puedeEntrarAlPanelWeb } = require('../lib/admin-access');
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -19,13 +20,13 @@ const login = async (identifier, password, cliente = null) => {
   // global, así que la búsqueda no lleva empresa: es justamente lo que hace
   // posible un único formulario de acceso para súper administradores,
   // administradores de empresa y empleados.
-  const where = isEmailLike(identifier)
-    ? { email: String(identifier).trim() }
-    : { phone: normalizePhone(identifier) || '-' };
-  const user = await prisma.user.findUnique({
-    where,
-    include: { company: { include: { plan: true } } },
-  });
+  const include = { company: { include: { plan: true } } };
+  const user = isEmailLike(identifier)
+    ? await findUserByEmail(identifier, { include })
+    : await prisma.user.findUnique({
+        where: { phone: normalizePhone(identifier) || '-' },
+        include,
+      });
 
   if (!user || !user.isActive) {
     throw new Error('Credenciales inválidas');
@@ -116,7 +117,22 @@ const updateOwnProfile = async (userId, data) => {
   const updateData = {};
   if (data.firstName !== undefined) updateData.firstName = data.firstName;
   if (data.lastName !== undefined) updateData.lastName = data.lastName;
-  if (data.phone !== undefined) updateData.phone = data.phone || null;
+  if (data.phone !== undefined) {
+    // Con el celular se entra al sistema: mismas reglas que en el alta.
+    const phone = normalizePhone(data.phone);
+    if (phone && !isValidPhone(phone)) {
+      throw new Error('El celular debe tener 8 dígitos y empezar en 6 o 7');
+    }
+    const actual = await prisma.user.findUnique({ where: { id: userId } });
+    if (!phone && !actual.email) {
+      throw new Error('El celular debe quedar cargado: es con lo que usted entra al sistema');
+    }
+    if (phone && phone !== actual.phone) {
+      const ocupado = await prisma.user.findUnique({ where: { phone } });
+      if (ocupado) throw new Error('El celular ya está registrado');
+    }
+    updateData.phone = phone;
+  }
 
   if (Object.keys(updateData).length === 0) {
     throw new Error('No se enviaron datos para actualizar');

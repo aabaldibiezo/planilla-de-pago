@@ -25,8 +25,20 @@ router.put(
   '/me',
   authenticate,
   [
-    body('firstName').optional().trim().notEmpty().withMessage('El nombre no puede estar vacío'),
-    body('lastName').optional().trim().notEmpty().withMessage('El apellido no puede estar vacío'),
+    body('firstName')
+      .optional()
+      .trim()
+      .notEmpty()
+      .withMessage('El nombre no puede estar vacío')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
+    body('lastName')
+      .optional()
+      .trim()
+      .notEmpty()
+      .withMessage('El apellido no puede estar vacío')
+      .isLength({ max: 80 })
+      .withMessage('El nombre es demasiado largo'),
     body('phone').optional({ nullable: true }).trim().isLength({ max: 30 }),
   ],
   authController.updateProfile

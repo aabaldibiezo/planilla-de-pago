@@ -370,6 +370,11 @@ const processPayment = async (companyId, userId, month, year, actorId, actor = n
   const m = parseInt(month, 10);
   const y = parseInt(year, 10);
 
+  const hoy = boliviaToday();
+  if (y > hoy.getUTCFullYear() || (y === hoy.getUTCFullYear() && m > hoy.getUTCMonth() + 1)) {
+    throw new Error('No se puede pagar un mes que todavía no empezó');
+  }
+
   // 1. Block duplicate payments
   const isDuplicate = await checkDuplicate(companyId, uId, m, y);
   if (isDuplicate) {

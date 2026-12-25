@@ -27,3 +27,10 @@ test('valida celulares bolivianos', () => {
   assert.equal(isValidPhone('4412345'), false);
   assert.equal(isValidPhone('81234567'), false);
 });
+
+test('el correo se normaliza a minúsculas y sin espacios', () => {
+  const { normalizeEmail } = require('../src/lib/contact');
+  assert.equal(normalizeEmail('  Juan.Perez@Gmail.COM '), 'juan.perez@gmail.com');
+  assert.equal(normalizeEmail(''), null);
+  assert.equal(normalizeEmail(undefined), null);
+});

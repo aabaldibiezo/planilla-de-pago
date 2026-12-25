@@ -5,12 +5,19 @@ const {
   authenticate,
   requireAdmin,
   blockUntilPasswordChanged,
+  requireCompanyContext,
   enforceCompanyStatus,
 } = require('../middleware/auth');
 
 const router = Router();
 
-router.use(authenticate, blockUntilPasswordChanged, enforceCompanyStatus, requireAdmin);
+router.use(
+  authenticate,
+  blockUntilPasswordChanged,
+  requireCompanyContext,
+  enforceCompanyStatus,
+  requireAdmin
+);
 
 router.get('/', [query('year').isInt({ min: 2020, max: 2100 })], controller.forYear);
 

@@ -9,7 +9,8 @@ const {
   mesesCubiertos,
   vencimientoTrasPago,
 } = require('../lib/subscription');
-const { normalizePhone, isValidPhone } = require('../lib/contact');
+const { normalizePhone, normalizeEmail, isValidPhone } = require('../lib/contact');
+const { findUserByEmail } = require('../lib/user-lookup');
 
 /**
  * Administración de la plataforma: empresas clientes, planes y cobros.
@@ -123,7 +124,7 @@ const createCompany = async (data, actorId) => {
   if (data.adminPhone && !isValidPhone(data.adminPhone)) {
     throw new Error('El celular del administrador debe tener 8 dígitos y empezar con 6 o 7');
   }
-  if (adminEmail && (await prisma.user.findUnique({ where: { email: adminEmail } }))) {
+  if (adminEmail && (await findUserByEmail(adminEmail))) {
     throw new Error('El correo del administrador ya está registrado');
   }
   if (adminPhone && (await prisma.user.findUnique({ where: { phone: adminPhone } }))) {
@@ -452,7 +453,7 @@ const updatePlan = async (id, data) => {
  * `user_company_scope` de la base lo exige.
  */
 const createSuperAdmin = async (data) => {
-  const existente = await prisma.user.findUnique({ where: { email: data.email } });
+  const existente = await findUserByEmail(data.email);
   if (existente) throw new Error('El email ya está registrado');
 
   const temporaryPassword = generateTemporaryPassword();
@@ -462,7 +463,7 @@ const createSuperAdmin = async (data) => {
   const creado = await prisma.user.create({
     data: {
       companyId: null,
-      email: data.email,
+      email: normalizeEmail(data.email),
       password: hashedPassword,
       firstName: data.firstName,
       lastName: data.lastName,

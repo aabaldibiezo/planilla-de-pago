@@ -3,7 +3,7 @@ const { scope } = require('../lib/tenant');
 const { rateForMonth, currentRate } = require('../lib/contract-rates');
 const { pendingCollections: calcularPendientes } = require('../lib/collections');
 const { contratosPorVencer } = require('../lib/contract-expiry');
-const { boliviaToday } = require('../lib/business-rules');
+const { boliviaToday, dateOnly } = require('../lib/business-rules');
 
 /**
  * Clientes de la empresa de limpieza, sus contratos y el historial de montos.
@@ -166,12 +166,21 @@ const contratoDeLaEmpresa = async (companyId, contractId, tx = prisma) => {
   return contract;
 };
 
+/** Un contrato que termina antes de empezar nunca avisaría bien su vencimiento. */
+const assertFechasDeContrato = (startDate, endDate) => {
+  if (!startDate || !endDate) return;
+  if (dateOnly(endDate) < dateOnly(startDate)) {
+    throw new Error('La fecha de fin no es válida: debe ser posterior a la fecha de inicio');
+  }
+};
+
 const createContract = async (companyId, clientId, data, actorId) => {
   const client = await prisma.client.findFirst({
     where: { id: Number(clientId), ...scope('client', companyId) },
   });
   if (!client) throw new Error('Cliente no encontrado');
   if (!client.isActive) throw new Error('No se puede agregar un contrato a un cliente dado de baja');
+  assertFechasDeContrato(data.startDate, data.endDate);
 
   return prisma.$transaction(async (tx) => {
     const contract = await tx.contract.create({
@@ -220,6 +229,10 @@ const createContract = async (companyId, clientId, data, actorId) => {
 
 const updateContract = async (companyId, id, data, actorId) => {
   const contract = await contratoDeLaEmpresa(companyId, id);
+  assertFechasDeContrato(
+    data.startDate === undefined ? contract.startDate : data.startDate,
+    data.endDate === undefined ? contract.endDate : data.endDate
+  );
 
   return prisma.$transaction(async (tx) => {
     await tx.contract.update({

@@ -1,4 +1,5 @@
 const PDFDocument = require('pdfkit');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -7,6 +8,13 @@ const valueOrFallback = (value, fallback) => {
   const numericFallback = Number(fallback || 0);
   return numericValue === 0 && numericFallback !== 0 ? numericFallback : numericValue;
 };
+
+/**
+ * Cada PDF temporal lleva un nombre propio. Con el nombre fijo, dos descargas
+ * simultáneas (homónimos, o el reporte mensual de dos empresas) escribían el
+ * mismo archivo y una podía recibir la boleta de la otra.
+ */
+const sufijoUnico = () => crypto.randomBytes(6).toString('hex');
 
 /**
  * Ensure receipts directory exists
@@ -51,7 +59,7 @@ const generateReceipt = (payment, user, opciones = {}) => {
         .replace(/[<>:"/\\|?*\x00-\x1F]/g, '-')
         .replace(/\s+/g, '-');
       const prefijo = esBorrador ? 'previsualizacion' : 'boleta-de-pago';
-      const filename = `${prefijo}-${employeeName}-${payment.month}-${payment.year}.pdf`;
+      const filename = `${prefijo}-${employeeName}-${payment.month}-${payment.year}-${sufijoUnico()}.pdf`;
       const dir = getReceiptsDir();
       const filePath = path.join(dir, filename);
 
@@ -437,7 +445,7 @@ const generateReceipt = (payment, user, opciones = {}) => {
 const generateMonthlyReport = async (payments, month, year, company = null) => {
   const empresa = empresaEmisora(company);
   const dir = getReceiptsDir();
-  const filePath = path.join(dir, `boleta-de-pago-mensual-${month}-${year}.pdf`);
+  const filePath = path.join(dir, `boleta-de-pago-mensual-${month}-${year}-${sufijoUnico()}.pdf`);
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 35, size: 'LETTER', layout: 'landscape' });

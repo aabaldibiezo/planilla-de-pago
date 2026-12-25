@@ -112,6 +112,11 @@ app.use((err, _req, res, _next) => {
     });
   }
 
+  // Dos solicitudes iguales a la vez (doble clic): la base solo acepta una.
+  if (err.code === 'P2002' && !err.statusCode) {
+    return res.status(409).json({ success: false, error: 'Ese registro ya existe' });
+  }
+
   const statusCode = err.statusCode || 500;
   res.status(statusCode).json({
     success: false,
