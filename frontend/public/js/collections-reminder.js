@@ -55,10 +55,11 @@ window.Cobros = {
         const contratos = this.porVencer.length;
         const cobros = this.pendientes.length;
         const urgente =
-            this.porVencer.some((c) => c.expired || c.daysLeft <= 3) || this.pendientes.some((p) => p.overdue);
+            this.porVencer.some((c) => this.contratoUrgente(c)) || this.pendientes.some((p) => p.overdue);
 
         boton.classList.toggle('hidden', contratos + cobros === 0);
         boton.classList.toggle('vencido', urgente);
+        boton.classList.toggle('por-vencer', !urgente && contratos > 0);
 
         const partes = [];
         if (contratos) {
@@ -77,6 +78,11 @@ window.Cobros = {
         }
         boton.innerHTML = partes.join('<span class="cobros-separador">·</span>');
         boton.title = 'Contratos que hay que renovar y cobros pendientes';
+    },
+
+    /** Naranja con 2 semanas de anticipación; rojo desde la última semana. */
+    contratoUrgente(c) {
+        return c.expired || c.daysLeft <= 7;
     },
 
     /** "Vence en 5 días", "Vence hoy", "Venció hace 3 días". */
@@ -128,15 +134,15 @@ window.Cobros = {
 
         const filasContratos = this.porVencer
             .map((c, indice) => {
-                const urgente = c.expired || c.daysLeft <= 3;
+                const urgente = this.contratoUrgente(c);
                 return `
-                    <div class="cobro-fila ${urgente ? 'vencido' : ''}">
+                    <div class="cobro-fila ${urgente ? 'vencido' : 'por-vencer'}">
                         <div class="cobro-datos">
                             <strong>${this.esc(c.clientName)}</strong>
                             <span class="text-muted text-sm">${this.esc(c.contractName)}${
                                 c.reference ? ` · N.º ${this.esc(c.reference)}` : ''
                             } · termina el ${this.fecha(c.endDate)}</span>
-                            <span class="text-sm"><span class="badge ${urgente ? 'badge-danger' : 'badge-warning'}">${this.textoVencimiento(c)}</span></span>
+                            <span class="text-sm"><span class="badge ${urgente ? 'badge-danger' : 'badge-naranja'}">${this.textoVencimiento(c)}</span></span>
                         </div>
                         <div class="cobro-acciones">
                             ${c.monthlyAmount ? `<strong class="cobro-monto">${window.App.formatCurrency(c.monthlyAmount)}<small class="text-muted"> /mes</small></strong>` : ''}

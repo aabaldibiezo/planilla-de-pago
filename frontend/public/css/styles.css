@@ -2760,7 +2760,20 @@ body.has-read-only-banner {
 .cobros-flotante:hover {
   transform: translateY(-2px);
 }
-/* Con algún cobro vencido pasa a rojo y late, para que no pase desapercibido. */
+/* Contratos que vencen en 8 a 14 días: naranja. */
+.cobros-flotante.por-vencer {
+  background: linear-gradient(135deg, #c2410c, #9a3412);
+}
+.cobro-fila.por-vencer {
+  border-left-color: #ea580c;
+  background: #fff7ed;
+}
+.badge-naranja {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+}
+/* Contrato en su última semana o cobro vencido: rojo y late. */
 .cobros-flotante.vencido {
   background: linear-gradient(135deg, #dc2626, #b91c1c);
   animation: latido-cobro 2.4s ease-in-out infinite;
