@@ -22,6 +22,10 @@ class Config {
   /// Ancho máximo de la foto enviada. El servidor rechaza sobre 3 MB.
   static const double anchoMaximoFoto = 1080;
 
+  /// Tiempo máximo esperando al servidor. Es largo a propósito: tras un rato
+  /// sin uso puede tardar cerca de un minuto en despertar.
+  static const Duration esperaServidor = Duration(seconds: 90);
+
   /// Tiempo máximo esperando al GPS antes de darlo por no disponible.
   static const Duration esperaUbicacion = Duration(seconds: 10);
 }

@@ -35,6 +35,39 @@ class Ubicacion {
     }
   }
 
+  static Future<Posicion?> _leer(LocationAccuracy exactitud) async {
+    try {
+      final posicion = await Geolocator.getCurrentPosition(
+        locationSettings: LocationSettings(
+          accuracy: exactitud,
+          timeLimit: Config.esperaUbicacion,
+        ),
+      );
+      return Posicion(posicion.latitude, posicion.longitude, posicion.accuracy);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Por qué no hay ubicación, dicho de forma que la persona sepa qué hacer.
+  static Future<String> motivoSinUbicacion() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        return 'La ubicación del celular está apagada. Enciéndala e intente de nuevo.';
+      }
+      final permiso = await Geolocator.checkPermission();
+      if (permiso == LocationPermission.denied ||
+          permiso == LocationPermission.deniedForever) {
+        return 'La app no tiene permiso para usar la ubicación. '
+            'Actívelo en Ajustes > Aplicaciones > Planilla Asistencia > Permisos.';
+      }
+    } catch (_) {
+      // Sin más datos, vale el mensaje general.
+    }
+    return 'No hay señal de GPS. Acérquese a una ventana o salga a un lugar '
+        'abierto e intente de nuevo.';
+  }
+
   /// Obtiene la posición actual.
   ///
   /// Nunca lanza: si el GPS está apagado, el permiso denegado o no hay señal
@@ -50,14 +83,10 @@ class Ubicacion {
         return null;
       }
 
-      final posicion = await Geolocator.getCurrentPosition(
-        locationSettings: LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Config.esperaUbicacion,
-        ),
-      );
-
-      return Posicion(posicion.latitude, posicion.longitude, posicion.accuracy);
+      // Bajo techo el GPS puede no fijar posición. El segundo intento usa las
+      // antenas y el wifi: es menos exacto, pero sigue siendo la ubicación de
+      // este momento y el servidor la valida igual contra la sede.
+      return await _leer(LocationAccuracy.high) ?? await _leer(LocationAccuracy.medium);
     } catch (_) {
       // Se traga el error a propósito: el tiempo agotado del GPS es un caso
       // esperado, no una falla de la aplicación.

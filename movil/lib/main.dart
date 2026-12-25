@@ -69,9 +69,19 @@ class _RaizState extends State<Raiz> {
           _cargando = false;
         });
       }
-    } on ErrorApi {
-      await Api.borrarSesion();
-      if (mounted) setState(() => _cargando = false);
+    } on ErrorApi catch (e) {
+      // Sin señal no se cierra la sesión: antes, abrir la app sin internet
+      // obligaba a escribir otra vez el usuario y la contraseña.
+      if (e.sesionVencida) {
+        await Api.borrarSesion();
+        if (mounted) setState(() => _cargando = false);
+      } else if (mounted) {
+        setState(() {
+          _usuario = guardado;
+          _debeCambiarClave = guardado['mustChangePassword'] == true;
+          _cargando = false;
+        });
+      }
     }
   }
 

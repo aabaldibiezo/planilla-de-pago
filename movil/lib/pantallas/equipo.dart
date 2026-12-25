@@ -273,7 +273,7 @@ class _PantallaFotoEquipoState extends State<PantallaFotoEquipo> {
       if (posicion == null) {
         _avisar(
           'No se pudo obtener su ubicación',
-          'Active el GPS, salga a un lugar abierto e intente de nuevo.',
+          await Ubicacion.motivoSinUbicacion(),
         );
         return;
       }

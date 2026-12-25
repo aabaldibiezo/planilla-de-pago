@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -16,6 +17,9 @@ class ErrorApi implements Exception {
   final String mensaje;
   final String? codigo;
   final int? estado;
+
+  /// La sesión venció o el usuario fue desactivado: hay que volver a entrar.
+  bool get sesionVencida => estado == 401;
 
   @override
   String toString() => mensaje;
@@ -76,14 +80,23 @@ class Api {
       final cuerpoJson = cuerpo == null ? null : jsonEncode(cuerpo);
       switch (metodo) {
         case 'POST':
-          respuesta = await http.post(uri, headers: _cabeceras, body: cuerpoJson);
+          respuesta = await http
+              .post(uri, headers: _cabeceras, body: cuerpoJson)
+              .timeout(Config.esperaServidor);
         case 'PUT':
-          respuesta = await http.put(uri, headers: _cabeceras, body: cuerpoJson);
+          respuesta = await http
+              .put(uri, headers: _cabeceras, body: cuerpoJson)
+              .timeout(Config.esperaServidor);
         case 'PATCH':
-          respuesta = await http.patch(uri, headers: _cabeceras, body: cuerpoJson);
+          respuesta = await http
+              .patch(uri, headers: _cabeceras, body: cuerpoJson)
+              .timeout(Config.esperaServidor);
         default:
-          respuesta = await http.get(uri, headers: _cabeceras);
+          respuesta =
+              await http.get(uri, headers: _cabeceras).timeout(Config.esperaServidor);
       }
+    } on TimeoutException {
+      throw ErrorApi('El servidor tardó demasiado. Revise su señal e intente de nuevo.');
     } catch (_) {
       // Distinguir "sin conexión" de "el servidor respondió mal" evita que el
       // empleado crea que marcó cuando la petición nunca salió.
@@ -219,7 +232,12 @@ class Api {
   /// Descarga el PDF de una boleta. Devuelve los bytes crudos.
   static Future<List<int>> descargarBoleta(int pagoId) async {
     final uri = Uri.parse('${Config.apiUrl}/payments/$pagoId/pdf');
-    final respuesta = await http.get(uri, headers: _cabeceras);
+    late http.Response respuesta;
+    try {
+      respuesta = await http.get(uri, headers: _cabeceras).timeout(Config.esperaServidor);
+    } catch (_) {
+      throw ErrorApi('No se pudo descargar la boleta. Revise su conexión a internet.');
+    }
 
     if (respuesta.statusCode >= 400) {
       throw ErrorApi('No se pudo descargar la boleta (${respuesta.statusCode})');

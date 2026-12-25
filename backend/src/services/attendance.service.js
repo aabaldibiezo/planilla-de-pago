@@ -6,6 +6,7 @@ const {
   boliviaNow,
 } = require('../lib/business-rules');
 const { evaluateLocation } = require('../lib/geofence');
+const { cierrePorOlvido } = require('../lib/salida-olvidada');
 const worksiteService = require('./worksite.service');
 const photoService = require('./photo.service');
 const { scope } = require('../lib/tenant');
@@ -40,6 +41,53 @@ const boliviaDateTime = () => {
 const esperarTurno = (tx, userId) =>
   tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${Number(userId)} FOR UPDATE`;
 
+/**
+ * Entrada que la persona todavía tiene en curso. Las que quedaron abiertas por
+ * un olvido no cuentan: se cierran solas al marcar la próxima entrada.
+ */
+const entradaEnCurso = async (companyId, userId, tx = prisma) => {
+  const abiertas = await tx.attendanceSession.findMany({
+    where: { ...scope('attendanceSession', companyId), userId: Number(userId), clockOut: null },
+    include: { scheduleBlock: { select: { startTime: true, endTime: true } } },
+    orderBy: { clockIn: 'desc' },
+  });
+  return {
+    enCurso: abiertas.find((sesion) => !cierrePorOlvido(sesion, sesion.scheduleBlock)) || null,
+    olvidadas: abiertas.filter((sesion) => cierrePorOlvido(sesion, sesion.scheduleBlock)),
+  };
+};
+
+/** Guarda la salida de una marcación y vuelve a sumar los totales del día. */
+const guardarSalida = async (tx, sesion, { clockOut, hora, workedMinutes, nota }, actorId) => {
+  const cerrada = await tx.attendanceSession.update({
+    where: { id: sesion.id },
+    data: { clockOut, workedMinutes, updatedBy: actorId },
+  });
+  if (!sesion.attendanceId) return cerrada;
+
+  const totals = await tx.attendanceSession.aggregate({
+    where: { attendanceId: sesion.attendanceId },
+    _sum: { workedMinutes: true, delayMinutes: true },
+  });
+  const dia = nota
+    ? await tx.attendance.findUnique({
+        where: { id: sesion.attendanceId },
+        select: { notes: true },
+      })
+    : null;
+  await tx.attendance.update({
+    where: { id: sesion.attendanceId },
+    data: {
+      actualExit: hora,
+      hoursWorked: Number(((totals._sum.workedMinutes || 0) / 60).toFixed(2)),
+      delayMinutes: totals._sum.delayMinutes || 0,
+      updatedBy: actorId,
+      ...(nota && { notes: [dia?.notes, nota].filter(Boolean).join(' · ') }),
+    },
+  });
+  return cerrada;
+};
+
 const clockInSession = async (companyId, userId, actorId, notes) => {
   const id = Number(userId);
   const now = boliviaDateTime();
@@ -58,10 +106,7 @@ const clockInSession = async (companyId, userId, actorId, notes) => {
     throw new Error('El empleado seleccionado no existe');
   }
 
-  const open = await prisma.attendanceSession.findFirst({
-    where: { ...scope('attendanceSession', companyId), userId: id, clockOut: null },
-  });
-  if (open) {
+  if ((await entradaEnCurso(companyId, id)).enCurso) {
     throw new Error('El empleado ya tiene una entrada pendiente de salida');
   }
 
@@ -97,10 +142,11 @@ const clockInSession = async (companyId, userId, actorId, notes) => {
 
   return prisma.$transaction(async (tx) => {
     await esperarTurno(tx, id);
-    const yaAbierta = await tx.attendanceSession.findFirst({
-      where: { ...scope('attendanceSession', companyId), userId: id, clockOut: null },
-    });
-    if (yaAbierta) throw new Error('El empleado ya tiene una entrada pendiente de salida');
+    const { enCurso, olvidadas } = await entradaEnCurso(companyId, id, tx);
+    if (enCurso) throw new Error('El empleado ya tiene una entrada pendiente de salida');
+    for (const olvidada of olvidadas) {
+      await guardarSalida(tx, olvidada, cierrePorOlvido(olvidada, olvidada.scheduleBlock), actorId);
+    }
 
     let attendance = await tx.attendance.findFirst({ where: { userId: id, date: now.date } });
     if (!attendance) {
@@ -236,9 +282,7 @@ const selfClockIn = async (
   await asegurarEmpleadoFijo(companyId, userId);
   const now = boliviaDateTime();
 
-  const abierta = await prisma.attendanceSession.findFirst({
-    where: { ...scope('attendanceSession', companyId), userId: Number(userId), clockOut: null },
-  });
+  const { enCurso: abierta } = await entradaEnCurso(companyId, userId);
   if (abierta) throw new Error('Ya tiene una entrada pendiente de salida');
 
   if (!photo) throw new Error('La foto de la marcación es obligatoria');
@@ -344,9 +388,7 @@ const manualClockIn = async (companyId, userId, actorId, motivo) => {
     throw new Error('Debe indicar el motivo del registro manual');
   }
 
-  const abierta = await prisma.attendanceSession.findFirst({
-    where: { ...scope('attendanceSession', companyId), userId: Number(userId), clockOut: null },
-  });
+  const { enCurso: abierta } = await entradaEnCurso(companyId, userId);
   if (abierta) throw new Error('El empleado ya tiene una entrada pendiente de salida');
 
   const sesion = await clockInSession(companyId, userId, actorId, null);
@@ -511,13 +553,16 @@ const teamToday = async (companyId, encargadoId) => {
       userId: { in: personas.map((p) => p.id) },
       OR: [{ workDate: now.date }, { clockOut: null }],
     },
+    include: { scheduleBlock: { select: { startTime: true, endTime: true } } },
     orderBy: { clockIn: 'desc' },
   });
 
   return {
     sedes: sedes.map((s) => ({ id: s.id, name: s.name })),
     personas: personas.map((p) => {
-      const abierta = sesiones.find((s) => s.userId === p.id && !s.clockOut);
+      const abierta = sesiones.find(
+        (s) => s.userId === p.id && !s.clockOut && !cierrePorOlvido(s, s.scheduleBlock)
+      );
       const deHoy = sesiones.find((s) => s.userId === p.id && s.clockOut);
       return {
         id: p.id,
@@ -649,12 +694,11 @@ const teamClockOut = async (
  * Marcación abierta del empleado, si la tiene. La app la usa para saber si
  * debe ofrecer "Marcar entrada" o "Marcar salida".
  */
-const openSessionFor = (companyId, userId) =>
-  prisma.attendanceSession.findFirst({
-    where: { ...scope('attendanceSession', companyId), userId: Number(userId), clockOut: null },
-    select: { id: true, clockIn: true, workDate: true },
-    orderBy: { clockIn: 'desc' },
-  });
+const openSessionFor = async (companyId, userId) => {
+  const { enCurso } = await entradaEnCurso(companyId, userId);
+  if (!enCurso) return null;
+  return { id: enCurso.id, clockIn: enCurso.clockIn, workDate: enCurso.workDate };
+};
 
 /**
  * Bandeja de marcaciones señaladas como sospechosas, para el administrador.
@@ -702,46 +746,33 @@ const reviewSession = async (companyId, sessionId, { status, notes }, actorId) =
  * Registra la salida de una marcación abierta y reagrega los totales del día.
  */
 const clockOutSession = async (companyId, id, actorId) => {
-  const current = await prisma.attendanceSession.findFirst({
-    where: { id: Number(id), ...scope('attendanceSession', companyId) },
-  });
+  const buscar = (tx) =>
+    tx.attendanceSession.findFirst({
+      where: { id: Number(id), ...scope('attendanceSession', companyId) },
+      include: { scheduleBlock: { select: { startTime: true, endTime: true } } },
+    });
+  const current = await buscar(prisma);
   if (!current) throw new Error('Marcación no encontrada');
-  if (current.clockOut) throw new Error('La salida ya fue registrada');
-
-  const now = boliviaDateTime();
-  if (now.instant <= current.clockIn) {
-    throw new Error('La salida debe ser posterior a la entrada');
-  }
-
-  const worked = Math.round((now.instant - current.clockIn) / 60000);
 
   return prisma.$transaction(async (tx) => {
     await esperarTurno(tx, current.userId);
-    const vigente = await tx.attendanceSession.findFirst({
-      where: { id: current.id, ...scope('attendanceSession', companyId) },
-    });
-    if (vigente?.clockOut) throw new Error('La salida ya fue registrada');
+    const vigente = await buscar(tx);
+    if (!vigente) throw new Error('Marcación no encontrada');
+    if (vigente.clockOut) throw new Error('La salida ya fue registrada');
 
-    const session = await tx.attendanceSession.update({
-      where: { id: current.id },
-      data: { clockOut: now.instant, workedMinutes: worked, updatedBy: actorId },
-    });
+    const now = boliviaDateTime();
+    if (now.instant <= vigente.clockIn) {
+      throw new Error('La salida debe ser posterior a la entrada');
+    }
 
-    const totals = await tx.attendanceSession.aggregate({
-      where: { attendanceId: current.attendanceId },
-      _sum: { workedMinutes: true, delayMinutes: true },
-    });
-    await tx.attendance.update({
-      where: { id: current.attendanceId },
-      data: {
-        actualExit: now.timeStr,
-        hoursWorked: Number(((totals._sum.workedMinutes || 0) / 60).toFixed(2)),
-        delayMinutes: totals._sum.delayMinutes || 0,
-        updatedBy: actorId,
-      },
-    });
-
-    return session;
+    // Cerrada días después desde el panel: vale la hora de su horario, no la
+    // del momento en que alguien se dio cuenta.
+    const salida = cierrePorOlvido(vigente, vigente.scheduleBlock) || {
+      clockOut: now.instant,
+      hora: now.timeStr,
+      workedMinutes: Math.round((now.instant - vigente.clockIn) / 60000),
+    };
+    return guardarSalida(tx, vigente, salida, actorId);
   });
 };
 

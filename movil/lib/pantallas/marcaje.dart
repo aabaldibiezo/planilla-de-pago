@@ -81,7 +81,16 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
     }
   }
 
-  Future<void> _refrescarEstado() async {
+  /// La sesión venció: se vuelve al ingreso en vez de dejar un error repetido.
+  void _volverAEntrar() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Su sesión venció. Ingrese de nuevo.')),
+    );
+    widget.alSalir();
+  }
+
+  Future<void> _refrescarEstado({bool avisar = true}) async {
     try {
       final estado = await Api.consultarEstado();
       if (mounted) {
@@ -93,7 +102,11 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
     } on ErrorApi catch (e) {
       if (mounted) {
         setState(() => _cargando = false);
-        _avisar('Error', e.mensaje);
+        if (e.sesionVencida) {
+          _volverAEntrar();
+        } else if (avisar) {
+          _avisar('Error', e.mensaje);
+        }
       }
     }
   }
@@ -152,7 +165,7 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
       if (posicion == null) {
         _avisar(
           'No se pudo obtener su ubicación',
-          'Active el GPS, salga a un lugar abierto e intente de nuevo.',
+          await Ubicacion.motivoSinUbicacion(),
         );
         return;
       }
@@ -179,7 +192,16 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
 
       await _refrescarEstado();
     } on ErrorApi catch (e) {
+      if (e.sesionVencida) {
+        _volverAEntrar();
+        return;
+      }
       _avisarBloqueo(e);
+      // Si se cortó la señal, la marcación pudo haberse guardado igual: se
+      // consulta para que el botón muestre lo que realmente corresponde.
+      if (e.estado == null || e.estado == 400 || e.estado == 409) {
+        await _refrescarEstado(avisar: false);
+      }
     } catch (_) {
       _avisar('No se pudo registrar', 'Ocurrió un problema al tomar la foto.');
     } finally {
