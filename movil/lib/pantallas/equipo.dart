@@ -100,7 +100,7 @@ class _PantallaEquipoState extends State<PantallaEquipo> {
     return RefreshIndicator(
       onRefresh: _cargar,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
           Card(
             color: Colors.white,
@@ -346,7 +346,7 @@ class _PantallaFotoEquipoState extends State<PantallaFotoEquipo> {
           Container(
             color: Colors.white,
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.viewPaddingOf(context).bottom),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

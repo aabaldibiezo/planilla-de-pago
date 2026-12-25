@@ -31,6 +31,10 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
   CameraController? _camara;
   bool _cargando = true;
   bool _procesando = false;
+
+  /// Sin conexión al abrir no se sabe si la jornada ya empezó: en ese caso no
+  /// se ofrece "Marcar entrada", que confundiría a quien ya la marcó.
+  bool _estadoConocido = false;
   Map<String, dynamic>? _sesionAbierta;
   String? _confirmacion;
   String? _errorCamara;
@@ -96,6 +100,7 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
       if (mounted) {
         setState(() {
           _sesionAbierta = estado['session'] as Map<String, dynamic>?;
+          _estadoConocido = true;
           _cargando = false;
         });
       }
@@ -140,6 +145,12 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
         ],
       ),
     );
+  }
+
+  Future<void> _reintentar() async {
+    setState(() => _procesando = true);
+    await _refrescarEstado();
+    if (mounted) setState(() => _procesando = false);
   }
 
   Future<void> _marcar() async {
@@ -297,7 +308,9 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
 
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+      // Android 15 dibuja la app detrás de los botones del celular: se deja
+      // ese espacio para que el botón de marcar no quede tapado.
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewPaddingOf(context).bottom),
       width: double.infinity,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -319,7 +332,9 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
                 ? 'Jornada en curso desde las '
                     '${horaEntrada!.hour.toString().padLeft(2, '0')}:'
                     '${horaEntrada.minute.toString().padLeft(2, '0')}'
-                : 'Mire a la cámara y toque el botón',
+                : _estadoConocido
+                    ? 'Mire a la cámara y toque el botón'
+                    : 'Sin conexión. Revise su internet y reintente.',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 15, color: Color(0xFF616161)),
           ),
@@ -336,13 +351,21 @@ class _PantallaMarcajeState extends State<PantallaMarcaje> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              onPressed: _procesando || _camara == null ? null : _marcar,
+              onPressed: _procesando
+                  ? null
+                  : !_estadoConocido
+                      ? _reintentar
+                      : _camara == null
+                          ? null
+                          : _marcar,
               child: Text(
                 _procesando
-                    ? 'Registrando…'
-                    : esSalida
-                        ? 'Marcar salida'
-                        : 'Marcar entrada',
+                    ? (_estadoConocido ? 'Registrando…' : 'Conectando…')
+                    : !_estadoConocido
+                        ? 'Reintentar'
+                        : esSalida
+                            ? 'Marcar salida'
+                            : 'Marcar entrada',
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
             ),

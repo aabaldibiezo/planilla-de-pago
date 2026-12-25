@@ -26,3 +26,4 @@ movil/android/local.properties
 # APK compilados: pesan ~50 MB cada uno y la dirección del servidor queda
 # fijada adentro. Se generan con `npm run apk`; solo se versiona el README.
 apk/*.apk
+movil/android/build/

@@ -94,7 +94,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       context: context,
       isScrollControlled: true,
       builder: (contexto) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 36),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + MediaQuery.viewPaddingOf(contexto).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,7 +207,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
       itemCount: _boletas.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (contexto, indice) {
