@@ -30,11 +30,14 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^11.2.1",
     "pdfkit": "^0.15.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.9",
     "prisma": "^6.9.0"
+  },
+  "overrides": {
+    "qs": "^6.17.2"
   }
 }

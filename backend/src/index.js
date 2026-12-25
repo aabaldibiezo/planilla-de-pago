@@ -121,6 +121,11 @@ app.use((err, _req, res, _next) => {
     });
   }
 
+  // Pedido mal armado: el detalle del parser viene en inglés y no le sirve a nadie.
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, error: 'La solicitud no es válida.' });
+  }
+
   // Dos solicitudes iguales a la vez (doble clic): la base solo acepta una.
   if (err.code === 'P2002' && !err.statusCode) {
     return res.status(409).json({ success: false, error: 'Ese registro ya existe' });
