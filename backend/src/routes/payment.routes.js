@@ -49,20 +49,6 @@ router.get(
   paymentController.calculate
 );
 
-// GET /api/payments/aportes — referencia: Gestora y caja de salud del mes
-router.get(
-  '/aportes',
-  [query('month').isInt({ min: 1, max: 12 }), query('year').isInt({ min: 2020, max: 2100 })],
-  paymentController.aportes
-);
-
-// GET /api/payments/aguinaldo — referencia: aguinaldo de Navidad del año
-router.get(
-  '/aguinaldo',
-  [query('year').isInt({ min: 2020, max: 2100 })],
-  paymentController.aguinaldo
-);
-
 // GET /api/payments/preview — boleta en PDF sin registrar el pago
 router.get(
   '/preview',

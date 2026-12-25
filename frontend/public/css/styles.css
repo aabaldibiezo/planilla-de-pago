@@ -3179,35 +3179,3 @@ body.has-read-only-banner {
   overflow: hidden;
   clip-path: inset(50%);
 }
-
-/* ---------- Aguinaldo y aportes ---------- */
-.cargas-tabla {
-  max-height: 340px;
-  overflow: auto;
-}
-
-.cargas-tabla .table {
-  min-width: 0;
-  font-size: 0.85rem;
-}
-
-.cargas-tabla .table th,
-.cargas-tabla .table td {
-  padding: 8px;
-  letter-spacing: 0;
-}
-
-.cargas-tabla input[type='date'] {
-  width: 128px;
-  padding: 4px;
-  font-size: 0.8rem;
-}
-
-.cargas-aviso {
-  color: #b45309;
-}
-
-.cargas-notas {
-  margin: 14px 0 0;
-  padding-left: 18px;
-}

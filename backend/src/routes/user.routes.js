@@ -11,18 +11,6 @@ const {
 
 const router = Router();
 
-/** Solo la fecha, sin hora: con hora la zona horaria podría correrla un día. */
-const fechaDeIngreso = () =>
-  body('hireDate')
-    .optional({ nullable: true })
-    .custom(
-      (valor) =>
-        /^(19[5-9]\d|20\d\d)-\d\d-\d\d$/.test(valor) &&
-        !Number.isNaN(Date.parse(valor)) &&
-        new Date(valor).toISOString().startsWith(valor)
-    )
-    .withMessage('La fecha de ingreso no es válida');
-
 router.use(authenticate, blockUntilPasswordChanged, requireCompanyContext, enforceCompanyStatus);
 
 // GET /api/users
@@ -66,7 +54,6 @@ router.post(
       .matches(/^([01]\d|2[0-3]):([0-5]\d)$/)
       .withMessage('Hora programada debe ser en formato HH:MM'),
     body('phone').optional({ nullable: true }).trim().isLength({ max: 30 }),
-    fechaDeIngreso(),
     body('staffCategory').optional().isIn(['OPERATIVO', 'ADMINISTRATIVO']),
     body('isSiteManager').optional().isBoolean(),
     body('scheduleType').optional().isIn(['FULL_TIME', 'FLEXIBLE', 'SPECIFIC_DAYS']),
@@ -115,7 +102,6 @@ router.put(
       .matches(/^([01]\d|2[0-3]):([0-5]\d)$/)
       .withMessage('Hora programada debe ser en formato HH:MM'),
     body('phone').optional({ nullable: true }).trim().isLength({ max: 30 }),
-    fechaDeIngreso(),
     body('staffCategory').optional().isIn(['OPERATIVO', 'ADMINISTRATIVO']),
     body('isSiteManager').optional().isBoolean(),
     body('scheduleType').optional().isIn(['FULL_TIME', 'FLEXIBLE', 'SPECIFIC_DAYS']),

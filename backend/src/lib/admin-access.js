@@ -40,15 +40,11 @@ const assertPuedeCrear = (actor, rol = 'EMPLOYEE') => {
 /** Lo que define cuánto cobra una persona. */
 const CAMPOS_DE_PAGO = ['monthlySalary', 'monthlyHours', 'dailyWage'];
 
-const soloFecha = (valor) => (valor ? new Date(valor).toISOString().slice(0, 10) : null);
-
 const cambiaSuPago = (objetivo, cambios) =>
   CAMPOS_DE_PAGO.some(
     (campo) => cambios[campo] !== undefined && Number(cambios[campo]) !== Number(objetivo[campo])
   ) ||
-  (cambios.employeeType !== undefined && cambios.employeeType !== objetivo.employeeType) ||
-  // Define cuánto aguinaldo le toca.
-  (cambios.hireDate !== undefined && soloFecha(cambios.hireDate) !== soloFecha(objetivo.hireDate));
+  (cambios.employeeType !== undefined && cambios.employeeType !== objetivo.employeeType);
 
 /**
  * ¿Puede modificar a `objetivo`? `cambios` es lo que se quiere guardar.
@@ -87,7 +83,7 @@ const assertPuedeGestionar = (actor, objetivo, { accion = 'editar', cambios = {}
   // mismo cobra, ni deja de ser administrador por su cuenta.
   if (esElMismo && objetivo.role === 'ADMIN') {
     if (cambiaSuPago(objetivo, cambios)) {
-      throw new AdminAccessError('Solo el gerente general puede cambiar su sueldo o su fecha de ingreso');
+      throw new AdminAccessError('Solo el gerente general puede cambiar su sueldo');
     }
     if (cambios.role && cambios.role !== 'ADMIN') {
       throw new AdminAccessError('Solo el gerente general puede cambiar su puesto');

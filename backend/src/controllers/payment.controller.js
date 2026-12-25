@@ -2,7 +2,6 @@ const fs = require('fs');
 const path = require('path');
 const { validationResult } = require('express-validator');
 const paymentService = require('../services/payment.service');
-const cargasSocialesService = require('../services/cargas-sociales.service');
 const pdfService = require('../services/pdf.service');
 const auditService = require('../services/audit.service');
 const { puedeVerBoletaDe } = require('../lib/admin-access');
@@ -38,32 +37,6 @@ const calculate = async (req, res, next) => {
     next(error);
   }
 };
-
-/** Cálculos de referencia: solo leen, no tocan la planilla. */
-const referencia = (calcular) => async (req, res, next) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ success: false, error: 'Mes y año válidos son requeridos' });
-    }
-    res.json({ success: true, data: await calcular(req) });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const aportes = referencia((req) =>
-  cargasSocialesService.aportes(
-    req.user.companyId,
-    Number(req.query.month),
-    Number(req.query.year),
-    req.user
-  )
-);
-
-const aguinaldo = referencia((req) =>
-  cargasSocialesService.aguinaldo(req.user.companyId, Number(req.query.year), req.user)
-);
 
 const pay = async (req, res, next) => {
   try {
@@ -242,6 +215,7 @@ const monthlyReport = async (req, res, next) => {
   }
 };
 
+
 /**
  * Adjunta la foto del recibo físico firmado.
  *
@@ -323,7 +297,11 @@ const getReceipt = async (req, res, next) => {
 
 const deleteReceipt = async (req, res, next) => {
   try {
-    const data = await paymentService.removeReceipt(req.user.companyId, req.params.id, req.user.id);
+    const data = await paymentService.removeReceipt(
+      req.user.companyId,
+      req.params.id,
+      req.user.id
+    );
 
     await auditService.record(req, {
       action: 'REMOVE_RECEIPT',
@@ -338,8 +316,6 @@ const deleteReceipt = async (req, res, next) => {
   }
 };
 module.exports = {
-  aportes,
-  aguinaldo,
   calculate,
   pay,
   getHistory,
