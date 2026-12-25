@@ -23,6 +23,8 @@ window.PaymentsPage = {
                     <p class="page-subtitle">Calcula salarios, retrasos y descuentos externos opcionales antes de procesar el pago.</p>
                 </div>
                 <div class="flex gap-2 flex-wrap">
+                    <button class="btn-secondary" id="btn-aguinaldo">🎁 Aguinaldo</button>
+                    <button class="btn-secondary" id="btn-aportes">🏦 Aportes</button>
                     <button class="btn-secondary" id="btn-holidays">📅 Feriados y días extra</button>
                     <button class="btn-secondary" id="btn-new-external-discount">➖ Registrar descuento</button>
                 </div>
@@ -263,6 +265,17 @@ window.PaymentsPage = {
         document
             .getElementById('btn-holidays')
             .addEventListener('click', () => this.openHolidaysModal(Number(this.filters.year)));
+
+        // Usan el mes y el año que se ven arriba, aunque no se haya calculado.
+        const elegido = (campo) => Number(document.getElementById(`payroll-${campo}`).value);
+        document
+            .getElementById('btn-aguinaldo')
+            .addEventListener('click', () => window.CargasSociales.abrirAguinaldo(elegido('year')));
+        document
+            .getElementById('btn-aportes')
+            .addEventListener('click', () =>
+                window.CargasSociales.abrirAportes(elegido('month'), elegido('year'))
+            );
 
         // Los botones se activan antes de esperar al servidor.
         document.getElementById('btn-calculate-payroll').addEventListener('click', () => {

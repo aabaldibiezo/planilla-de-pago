@@ -707,6 +707,11 @@ window.EmployeesPage = {
                     <small class="text-muted" id="emp-rate-help"></small>
                 </div>
             </div>
+            <div class="form-group">
+                <label for="emp-ingreso">Fecha de ingreso a la empresa</label>
+                <input type="date" id="emp-ingreso" class="form-control" min="1950-01-01" value="${user?.hireDate ? user.hireDate.slice(0, 10) : ''}">
+                <small class="text-muted">Se usa para calcular su aguinaldo. Si no la sabe, puede ponerla después.</small>
+            </div>
         `;
 
         // --- Paso 3: horario ---
@@ -1048,6 +1053,7 @@ window.EmployeesPage = {
                     ? 'ADMINISTRATIVO'
                     : 'OPERATIVO',
                 monthlyHours: parseFloat(document.getElementById('emp-hours').value),
+                hireDate: document.getElementById('emp-ingreso').value || null,
                 scheduleType: scheduleType.value,
                 scheduleBlocks: [...blocksContainer.querySelectorAll('.schedule-row')].map(
                     (row, index) => ({

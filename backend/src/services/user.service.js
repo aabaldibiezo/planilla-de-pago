@@ -28,6 +28,7 @@ const PUBLIC_FIELDS = {
   hourlyRate: true,
   dailyWage: true,
   scheduledEntryTime: true,
+  hireDate: true,
   isActive: true,
   mustChangePassword: true,
   passwordSetAt: true,
@@ -190,6 +191,7 @@ const create = async (companyId, data, actorId, actor = null) => {
         dailyWage,
         hourlyRate,
         scheduledEntryTime: data.scheduledEntryTime || '08:00',
+        hireDate: data.hireDate ? new Date(data.hireDate) : null,
         scheduleType: data.scheduleType || 'FULL_TIME',
         mustChangePassword: Boolean(temporaryPassword),
         passwordSetAt: temporaryPassword || sinAcceso ? null : new Date(),
@@ -269,6 +271,9 @@ const update = async (companyId, id, data, actorId, actor = null) => {
   if (data.staffCategory !== undefined) updateData.staffCategory = data.staffCategory;
   if (data.scheduledEntryTime !== undefined) {
     updateData.scheduledEntryTime = data.scheduledEntryTime;
+  }
+  if (data.hireDate !== undefined) {
+    updateData.hireDate = data.hireDate ? new Date(data.hireDate) : null;
   }
   if (data.scheduleType !== undefined) updateData.scheduleType = data.scheduleType;
   if (data.isActive !== undefined) updateData.isActive = data.isActive;
