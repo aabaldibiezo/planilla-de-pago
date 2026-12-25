@@ -91,23 +91,8 @@ window.HistoryPage = {
     },
 
     async init() {
-        try {
-            const res = await window.api.getUsers();
-            this.users = (res.data || []).filter((u) => u.isActive && u.role !== 'ADMIN');
-            const selectUser = document.getElementById('history-user');
-            if (selectUser) {
-                selectUser.innerHTML =
-                    '<option value="">Todos los Empleados</option>' +
-                    this.users
-                        .map(
-                            (u) =>
-                                `<option value="${u.id}">${window.UI.escapeHtml(`${u.firstName} ${u.lastName}`)}</option>`
-                        )
-                        .join('');
-            }
-        } catch (e) {
-            console.error('Error al cargar empleados en historial:', e);
-        }
+        // Los botones se activan antes de esperar al servidor.
+        const empleados = this.cargarEmpleados();
 
         document.getElementById('btn-history-apply').addEventListener('click', () => {
             this.filters.userId = document.getElementById('history-user').value;
@@ -178,7 +163,28 @@ window.HistoryPage = {
             );
         });
 
-        await this.loadHistory();
+        await Promise.all([empleados, this.loadHistory()]);
+    },
+
+    /** Llena el filtro de empleados. Si falla, la pantalla sigue funcionando. */
+    async cargarEmpleados() {
+        try {
+            const res = await window.api.getUsers();
+            this.users = (res.data || []).filter((u) => u.isActive && u.role !== 'ADMIN');
+            const selectUser = document.getElementById('history-user');
+            if (selectUser) {
+                selectUser.innerHTML =
+                    '<option value="">Todos los Empleados</option>' +
+                    this.users
+                        .map(
+                            (u) =>
+                                `<option value="${u.id}">${window.UI.escapeHtml(`${u.firstName} ${u.lastName}`)}</option>`
+                        )
+                        .join('');
+            }
+        } catch (e) {
+            console.error('Error al cargar empleados en historial:', e);
+        }
     },
 
     /** Nombre en palabras de cada tipo de descuento. */

@@ -174,6 +174,9 @@ class AuthManager {
         if (loginScreen) loginScreen.classList.remove('hidden');
         if (mainApp) mainApp.classList.add('hidden');
 
+        // Si la sesión venció con una ventana abierta, no debe tapar el login.
+        window.App?.hideModal();
+
         // Limpiar formulario
         const form = document.getElementById('login-form');
         if (form) form.reset();

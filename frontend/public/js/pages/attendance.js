@@ -219,32 +219,21 @@ window.AttendancePage = {
         document.getElementById('filter-month').value = this.filters.month;
         document.getElementById('filter-year').value = this.filters.year;
 
-        // Load employees list
-        try {
-            const res = await window.api.getUsers();
-            this.users = (res.data || []).filter((u) => u.isActive && u.role !== 'ADMIN');
-            const selectUser = document.getElementById('filter-user');
-            if (selectUser) {
-                selectUser.innerHTML =
-                    '<option value="">Todos los Empleados</option>' +
-                    this.users
-                        .map(
-                            (u) =>
-                                `<option value="${u.id}">${this.escapeHtml(`${u.firstName} ${u.lastName}`)}</option>`
-                        )
-                        .join('');
-            }
-        } catch (e) {
-            console.error('Error al cargar empleados:', e);
-        }
+        // Los botones se activan antes de esperar al servidor: si tarda en
+        // despertar, la pantalla no queda sin responder a los clics.
+        const empleados = this.cargarEmpleados();
+        const conEmpleados = (abrir) => async () => {
+            await empleados;
+            if (document.getElementById('attendance-table-body')) abrir();
+        };
 
         // Add events
         document
             .getElementById('btn-new-attendance')
-            .addEventListener('click', () => this.openAttendanceModal());
+            .addEventListener('click', conEmpleados(() => this.openAttendanceModal()));
         document
             .getElementById('btn-worked-day')
-            .addEventListener('click', () => this.openWorkedDayModal());
+            .addEventListener('click', conEmpleados(() => this.openWorkedDayModal()));
 
         document.getElementById('btn-apply-filters').addEventListener('click', () => {
             this.filters.userId = document.getElementById('filter-user').value;
@@ -290,7 +279,28 @@ window.AttendancePage = {
             }
         });
 
-        await this.loadEntries();
+        await Promise.all([empleados, this.loadEntries()]);
+    },
+
+    /** Llena el filtro de empleados. Si falla, la pantalla sigue funcionando. */
+    async cargarEmpleados() {
+        try {
+            const res = await window.api.getUsers();
+            this.users = (res.data || []).filter((u) => u.isActive && u.role !== 'ADMIN');
+            const selectUser = document.getElementById('filter-user');
+            if (selectUser) {
+                selectUser.innerHTML =
+                    '<option value="">Todos los Empleados</option>' +
+                    this.users
+                        .map(
+                            (u) =>
+                                `<option value="${u.id}">${this.escapeHtml(`${u.firstName} ${u.lastName}`)}</option>`
+                        )
+                        .join('');
+            }
+        } catch (e) {
+            console.error('Error al cargar empleados:', e);
+        }
     },
 
     async loadEntries() {

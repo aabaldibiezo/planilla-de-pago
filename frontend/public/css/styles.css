@@ -1220,8 +1220,19 @@ button:disabled {
   align-items: center;
   gap: 12px;
   animation: slideInRight 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-  pointer-events: all;
+  /* El cuerpo del toast NO debe capturar clics: está fijado arriba a la
+     derecha, justo sobre los botones de acción de cada pantalla ("Nuevo
+     Empleado", "Ver Asistencia", etc.). Con pointer-events: all el toast
+     —incluso mientras se desvanece— se comía los clics de esos botones. */
+  pointer-events: none;
   border-left: 4px solid var(--info);
+}
+
+/* Si un toast incluye controles (cerrar, enlaces), estos sí reciben clic. */
+.toast a,
+.toast button,
+.toast-close {
+  pointer-events: auto;
 }
 
 .toast.toast-success {
@@ -3078,4 +3089,21 @@ body.has-read-only-banner {
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 4px;
+}
+
+/* Aviso de espera cuando el servidor tarda en despertar. No capta clics. */
+.aviso-espera {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 3000;
+  max-width: calc(100vw - 32px);
+  padding: 12px 20px;
+  border-radius: var(--border-radius);
+  background: var(--text-primary);
+  color: #ffffff;
+  font-size: calc(14px * var(--escala-texto));
+  box-shadow: var(--glass-shadow-lg);
+  pointer-events: none;
 }

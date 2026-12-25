@@ -76,16 +76,30 @@ window.WorkforcePage = {
     },
 
     async init() {
-        const response = await window.api.getUsers();
-        this.users = (response.data || []).filter((user) => user.isActive && user.role !== 'ADMIN');
+        // Los botones se activan antes de esperar al servidor; el clic hecho
+        // mientras carga se atiende apenas llega la lista de empleados.
+        const empleados = window.api.getUsers().then((response) => {
+            this.users = (response.data || []).filter(
+                (user) => user.isActive && user.role !== 'ADMIN'
+            );
+        });
+        const conEmpleados = (accion) => () =>
+            empleados.then(
+                () => document.getElementById('workforce-content') && accion(),
+                () => {} // El error ya lo muestra la pantalla.
+            );
         document
             .querySelectorAll('.workforce-tab')
             .forEach((button) =>
-                button.addEventListener('click', () => this.switchTab(button.dataset.tab))
+                button.addEventListener(
+                    'click',
+                    conEmpleados(() => this.switchTab(button.dataset.tab))
+                )
             );
         document
             .getElementById('workforce-primary-action')
-            .addEventListener('click', () => this.primaryAction());
+            .addEventListener('click', conEmpleados(() => this.primaryAction()));
+        await empleados;
         await this.switchTab(this.tab);
     },
 

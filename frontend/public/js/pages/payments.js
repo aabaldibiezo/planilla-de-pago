@@ -264,32 +264,7 @@ window.PaymentsPage = {
             .getElementById('btn-holidays')
             .addEventListener('click', () => this.openHolidaysModal(Number(this.filters.year)));
 
-        // Todos los empleados, también los dados de baja: se puede querer ver
-        // cuánto se le pagó a alguien que ya no trabaja en la empresa.
-        try {
-            const usuarios = ((await window.api.getUsers()).data || []).filter(
-                (u) => u.role !== 'ADMIN'
-            );
-            const selector = document.getElementById('payroll-user');
-            selector.innerHTML += usuarios
-                .sort((a, b) =>
-                    `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`)
-                )
-                .map(
-                    (u) =>
-                        `<option value="${u.id}">${this.escapeHtml(`${u.firstName} ${u.lastName}`)}${u.isActive ? '' : ' (inactivo)'}</option>`
-                )
-                .join('');
-            selector.value = this.filters.userId;
-            // Elegir un empleado ya filtra: no hace falta tocar "Calcular".
-            selector.addEventListener('change', () => {
-                this.filters.userId = selector.value;
-                this.loadPayroll();
-            });
-        } catch {
-            // Sin la lista, la planilla del mes sigue funcionando completa.
-        }
-
+        // Los botones se activan antes de esperar al servidor.
         document.getElementById('btn-calculate-payroll').addEventListener('click', () => {
             this.filters.month = document.getElementById('payroll-month').value;
             this.filters.year = document.getElementById('payroll-year').value;
@@ -323,7 +298,35 @@ window.PaymentsPage = {
             }
         });
 
-        await this.loadPayroll();
+        await Promise.all([this.cargarSelectorEmpleados(), this.loadPayroll()]);
+    },
+
+    async cargarSelectorEmpleados() {
+        // Todos los empleados, también los dados de baja: se puede querer ver
+        // cuánto se le pagó a alguien que ya no trabaja en la empresa.
+        try {
+            const usuarios = ((await window.api.getUsers()).data || []).filter(
+                (u) => u.role !== 'ADMIN'
+            );
+            const selector = document.getElementById('payroll-user');
+            selector.innerHTML += usuarios
+                .sort((a, b) =>
+                    `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`)
+                )
+                .map(
+                    (u) =>
+                        `<option value="${u.id}">${this.escapeHtml(`${u.firstName} ${u.lastName}`)}${u.isActive ? '' : ' (inactivo)'}</option>`
+                )
+                .join('');
+            selector.value = this.filters.userId;
+            // Elegir un empleado ya filtra: no hace falta tocar "Calcular".
+            selector.addEventListener('change', () => {
+                this.filters.userId = selector.value;
+                this.loadPayroll();
+            });
+        } catch {
+            // Sin la lista, la planilla del mes sigue funcionando completa.
+        }
     },
 
     async loadPayroll() {

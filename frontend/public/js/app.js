@@ -10,6 +10,7 @@ class Application {
         this.setupLoginForm();
         this.setupNavigation();
         this.setupModal();
+        this.setupDespertarServidor();
 
         // Verificar si ya está autenticado
         if (window.auth && window.auth.isAuthenticated() && window.auth.esSuperAdmin()) {
@@ -91,6 +92,25 @@ class Application {
         }
     }
 
+    /**
+     * El servidor gratuito se duerme tras 15 minutos sin uso. Al volver a la
+     * pestaña después de un rato se lo despierta enseguida, sin esperar a que
+     * la persona haga clic en algo.
+     */
+    setupDespertarServidor() {
+        const DIEZ_MINUTOS = 10 * 60 * 1000;
+        let ocultaDesde = null;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                ocultaDesde = Date.now();
+                return;
+            }
+            const dormida = ocultaDesde && Date.now() - ocultaDesde > DIEZ_MINUTOS;
+            ocultaDesde = null;
+            if (dormida && window.auth?.isAuthenticated()) window.api.get('/health').catch(() => {});
+        });
+    }
+
     async navigateTo(page) {
         const pageContent = document.getElementById('page-content');
         if (!pageContent) return;
@@ -102,6 +122,12 @@ class Application {
         }
 
         this.currentPage = page;
+
+        // Si se cambia de pantalla mientras otra todavía espera al servidor,
+        // la anterior ya no debe escribir (ni mostrar su error) sobre la nueva.
+        this.navegacion = (this.navegacion || 0) + 1;
+        const navegacion = this.navegacion;
+        const sigueVigente = () => navegacion === this.navegacion;
 
         // Recordatorio de cobros: se actualiza en cada cambio de pantalla, sin
         // bloquear la navegación (no se espera la respuesta).
@@ -202,11 +228,15 @@ class Application {
         if (pageModule) {
             try {
                 // Renderizar HTML inicial
-                pageContent.innerHTML = await pageModule.render();
+                const html = await pageModule.render();
+                if (!sigueVigente()) return;
+                pageContent.innerHTML = html;
                 // Inicializar eventos y datos de la página
                 await pageModule.init();
+                if (!sigueVigente()) return;
                 if (window.UI) window.UI.enhanceEmployeeSelectors(pageContent);
             } catch (error) {
+                if (!sigueVigente()) return;
                 console.error(`Error al renderizar página ${page}:`, error);
                 pageContent.innerHTML = `
                     <div class="card mt-4">
@@ -342,9 +372,10 @@ class Application {
         // Desvanecimiento suave y eliminación
         setTimeout(() => {
             toast.classList.add('fade-out');
-            toast.addEventListener('transitionend', () => {
-                toast.remove();
-            });
+            // La salida es una animación, no una transición: esperar
+            // `transitionend` dejaba el aviso invisible en la página para
+            // siempre, tapando los botones de arriba a la derecha.
+            setTimeout(() => toast.remove(), 400);
         }, 3500);
     }
 

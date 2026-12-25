@@ -11,6 +11,8 @@ class ApiClient {
                 : `${configuredUrl}/api`
             : '/api';
         this.token = localStorage.getItem('token') || null;
+        /** Consultas en curso que ya superaron la espera normal. */
+        this.lentas = 0;
     }
 
     /**
@@ -34,6 +36,41 @@ class ApiClient {
     }
 
     /**
+     * Avisa si el servidor tarda (el plan gratuito se duerme y necesita hasta
+     * un minuto para despertar), para que la espera no parezca un cuelgue.
+     * Devuelve la función que da por terminada la espera.
+     */
+    avisarSiTarda() {
+        let contada = false;
+        const reloj = setTimeout(() => {
+            contada = true;
+            this.lentas += 1;
+            this.mostrarEspera(true);
+        }, 4000);
+        return () => {
+            clearTimeout(reloj);
+            if (!contada) return;
+            this.lentas -= 1;
+            if (this.lentas === 0) this.mostrarEspera(false);
+        };
+    }
+
+    mostrarEspera(visible) {
+        let aviso = document.getElementById('aviso-espera');
+        if (!aviso) {
+            aviso = document.createElement('div');
+            aviso.id = 'aviso-espera';
+            aviso.className = 'aviso-espera';
+            aviso.setAttribute('role', 'status');
+            document.body.appendChild(aviso);
+        }
+        aviso.textContent = visible
+            ? '⏳ Conectando con el servidor. Puede tardar hasta un minuto; no hace falta recargar.'
+            : '';
+        aviso.classList.toggle('hidden', !visible);
+    }
+
+    /**
      * Wrapper genérico de fetch con autenticación y manejo de errores
      */
     async request(endpoint, options = {}) {
@@ -48,8 +85,15 @@ class ApiClient {
             headers['Authorization'] = `Bearer ${this.token}`;
         }
 
+        const terminarEspera = this.avisarSiTarda();
+        // Solo las consultas tienen límite: cortar un guardado a mitad dejaría
+        // la duda de si se guardó o no.
+        const limite =
+            options.method === 'GET' ? { signal: globalThis.AbortSignal.timeout(90000) } : {};
+
         try {
             const response = await fetch(url, {
+                ...limite,
                 ...options,
                 headers,
             });
@@ -94,10 +138,15 @@ class ApiClient {
 
             return data;
         } catch (error) {
+            if (error.name === 'TimeoutError') {
+                throw new Error('El servidor no respondió. Intente de nuevo en un momento.');
+            }
             if (error.name === 'TypeError' && error.message.includes('fetch')) {
                 throw new Error('No se pudo conectar con el servidor. Verifique su conexión.');
             }
             throw error;
+        } finally {
+            terminarEspera();
         }
     }
 
