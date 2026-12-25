@@ -52,4 +52,11 @@ const uploadImage = async (dataUri, publicId) => {
   return { url: result.secure_url, publicId: result.public_id };
 };
 
-module.exports = { configured, uploadPdf, uploadImage };
+/** Borra una imagen, también de la caché de Cloudinary. */
+const deleteImage = async (publicId) => {
+  if (!configured()) throw new Error('Cloudinary no está configurado');
+  configure();
+  await cloudinary.uploader.destroy(publicId, { resource_type: 'image', invalidate: true });
+};
+
+module.exports = { configured, uploadPdf, uploadImage, deleteImage };

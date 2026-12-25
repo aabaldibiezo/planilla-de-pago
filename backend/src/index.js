@@ -12,6 +12,7 @@ const { registrarActividad } = require('./middleware/actividad');
 const authRoutes = require('./routes/auth.routes');
 const userRoutes = require('./routes/user.routes');
 const attendanceRoutes = require('./routes/attendance.routes');
+const faceRoutes = require('./routes/face.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const workforceRoutes = require('./routes/workforce.routes');
 const worksiteRoutes = require('./routes/worksite.routes');
@@ -50,6 +51,7 @@ const llevaFoto = (ruta) =>
   // El encargado de sede marca a su equipo con la foto de cada persona.
   ruta === '/api/attendance/team/clock-in' ||
   /^\/api\/attendance\/team\/\d+\/clock-out$/.test(ruta) ||
+  /^\/api\/faces\/employees\/\d+\/reference$/.test(ruta) ||
   (ruta.startsWith('/api/payments/') && ruta.endsWith('/receipt'));
 
 const jsonEstandar = express.json({ limit: '250kb' });
@@ -96,6 +98,7 @@ app.use('/api', registrarActividad);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/attendance', attendanceRoutes);
+app.use('/api/faces', faceRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/workforce', workforceRoutes);
 app.use('/api/worksites', worksiteRoutes);

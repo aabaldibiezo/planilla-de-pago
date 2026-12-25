@@ -1,0 +1,13 @@
+Archivos de terceros usados por el reconocimiento facial del panel.
+
+- ort.wasm.min.js, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm
+  ONNX Runtime Web 1.31.1. Copyright (c) Microsoft Corporation. Licencia MIT.
+  https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+
+- yunet.onnx
+  YuNet, detector de caras de OpenCV Zoo. Licencia MIT.
+  https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+
+- sface.onnx
+  SFace (versión int8), comparador de caras de OpenCV Zoo. Licencia Apache 2.0.
+  https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface

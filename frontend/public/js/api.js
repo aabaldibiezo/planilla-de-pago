@@ -503,6 +503,16 @@ class ApiClient {
 
         return URL.createObjectURL(await response.blob());
     }
+
+    /** Foto protegida: `<img src>` no manda la autorización, así que se pide aparte. */
+    async getImagen(endpoint) {
+        const response = await fetch(`${this.baseUrl}${endpoint}`, {
+            headers: { Authorization: `Bearer ${this.token}` },
+        });
+        if (!response.ok) throw new Error('No se pudo cargar la foto');
+        return response.blob();
+    }
+
     async downloadPaymentPdf(id, filename) {
         const url = `${this.baseUrl}/payments/${id}/pdf`;
         const response = await fetch(url, {

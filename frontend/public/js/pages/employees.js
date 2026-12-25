@@ -71,6 +71,8 @@ window.EmployeesPage = {
 
             if (button.dataset.employeeAction === 'edit') {
                 this.openEmployeeModal(user);
+            } else if (button.dataset.employeeAction === 'face') {
+                window.Caras.abrirReferencia(user, () => this.loadEmployees());
             } else if (button.dataset.employeeAction === 'deactivate') {
                 this.confirmDeactivate(user);
             } else if (button.dataset.employeeAction === 'reset-password') {
@@ -259,6 +261,11 @@ window.EmployeesPage = {
                         actionBtns = `
                         <div class="flex-end gap-1">
                             <button class="btn-secondary btn-sm" data-employee-action="edit" data-user-id="${user.id}">📝 Editar</button>
+                            ${
+                                user.role === 'EMPLOYEE'
+                                    ? `<button class="btn-secondary btn-sm" data-employee-action="face" data-user-id="${user.id}" title="Foto para comprobar quién marca">📷 ${user.facePhotoAt ? 'Foto ✓' : 'Foto'}</button>`
+                                    : ''
+                            }
                             ${
                                 (user.email || user.phone) && user.id !== yo.id
                                     ? `<button class="btn-secondary btn-sm" data-employee-action="reset-password" data-user-id="${user.id}" title="Genera una contraseña temporal y la envía por correo">🔑 Acceso</button>`

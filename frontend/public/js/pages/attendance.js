@@ -29,6 +29,8 @@ window.AttendancePage = {
                 </div>
             </div>
 
+            <div class="card mb-4 aviso-caras hidden" id="marcaciones-sospechosas"></div>
+
             <!-- Resumen rápido mensual -->
             <div class="stats-grid mb-4" id="attendance-summary">
                 <div class="stat-card">
@@ -279,6 +281,7 @@ window.AttendancePage = {
             }
         });
 
+        window.Caras?.pintarSospechosas();
         await Promise.all([empleados, this.loadEntries()]);
     },
 

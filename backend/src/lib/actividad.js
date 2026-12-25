@@ -12,6 +12,7 @@
 const SECCIONES = {
   users: 'Empleados',
   attendance: 'Asistencia',
+  faces: 'Reconocimiento facial',
   payments: 'Pagos',
   workforce: 'Personal',
   worksites: 'Sedes',
@@ -45,6 +46,9 @@ const CONOCIDAS = [
   { metodo: 'POST', patron: /^\/attendance\/team\/clock-in$/, texto: 'Marcó la entrada de otro empleado' },
   { metodo: 'PATCH', patron: /^\/attendance\/team\/\d+\/clock-out$/, texto: 'Marcó la salida de otro empleado' },
   { metodo: 'POST', patron: /^\/attendance\/team\/worked-day$/, texto: 'Registró el día de un temporal' },
+  { metodo: 'PATCH', patron: /^\/attendance\/sessions\/\d+\/review$/, texto: 'Revisó una marcación sospechosa' },
+  { metodo: 'PUT', patron: /^\/faces\/employees\/\d+\/reference$/, texto: 'Guardó la foto de referencia de un empleado' },
+  { metodo: 'DELETE', patron: /^\/faces\/employees\/\d+\/reference$/, texto: 'Borró la foto de referencia de un empleado' },
   { metodo: 'POST', patron: /^\/worksites$/, texto: 'Creó una sede' },
   { metodo: 'PUT', patron: /^\/worksites\/\d+$/, texto: 'Editó una sede' },
   { metodo: 'DELETE', patron: /^\/worksites\/\d+$/, texto: 'Eliminó una sede' },
@@ -68,6 +72,9 @@ const describirActividad = (metodo, ruta) => {
 
   // El ingreso se registra aparte (con la persona ya identificada).
   if (partes[0] === 'auth' && partes[1] === 'login') return null;
+
+  // La comparación de caras la hace el panel solo: no es algo que alguien hizo.
+  if (partes[0] === 'faces' && partes[1] === 'sessions') return null;
 
   const entidadId = partes.find((p) => /^\d+$/.test(p)) || null;
 

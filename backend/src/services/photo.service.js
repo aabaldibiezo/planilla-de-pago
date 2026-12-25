@@ -112,8 +112,45 @@ const storeReceiptPhoto = (dataUri, { paymentId, userId, month, year }) => {
   });
 };
 
+/** Foto de referencia para el reconocimiento facial. */
+const storeFacePhoto = (dataUri, { userId }) =>
+  storePhoto(dataUri, {
+    carpeta: 'referencias',
+    publicId: `planilla/referencias/emp-${userId}-${tokenAleatorio()}`,
+  });
+
+/** Borra una foto guardada con `storePhoto`. */
+const deletePhoto = async ({ url, publicId }) => {
+  if (!url) return;
+  if (url.startsWith('http')) {
+    await cloudinaryService.deleteImage(publicId);
+    return;
+  }
+  await fs.promises.rm(url, { force: true });
+};
+
+/**
+ * Contenido de una foto guardada. El servidor hace de intermediario: la
+ * dirección real en Cloudinary nunca llega al navegador.
+ */
+const readPhoto = async (url) => {
+  if (!url.startsWith('http')) {
+    const buffer = await fs.promises.readFile(url).catch(() => null);
+    return buffer && { buffer, mime: detectFormat(buffer)?.mime || 'image/jpeg' };
+  }
+  const respuesta = await fetch(url, { signal: globalThis.AbortSignal.timeout(20000) });
+  if (!respuesta.ok) return null;
+  return {
+    buffer: Buffer.from(await respuesta.arrayBuffer()),
+    mime: respuesta.headers.get('content-type') || 'image/jpeg',
+  };
+};
+
 module.exports = {
   decodeImage,
+  storeFacePhoto,
+  deletePhoto,
+  readPhoto,
   storePhoto,
   storeAttendancePhoto,
   storeReceiptPhoto,

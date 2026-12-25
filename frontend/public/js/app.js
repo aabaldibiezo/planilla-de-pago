@@ -131,7 +131,10 @@ class Application {
 
         // Recordatorio de cobros: se actualiza en cada cambio de pantalla, sin
         // bloquear la navegación (no se espera la respuesta).
-        if (page !== 'password') window.Cobros?.refrescar();
+        if (page !== 'password') {
+            window.Cobros?.refrescar();
+            window.Caras?.compararPendientes();
+        }
 
         // Actualizar links activos (por si se navega programáticamente)
         const navLinks = document.querySelectorAll('.sidebar-nav .nav-link');

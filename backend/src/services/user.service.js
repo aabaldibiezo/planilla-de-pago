@@ -37,6 +37,7 @@ const PUBLIC_FIELDS = {
   createdAt: true,
   updatedAt: true,
   scheduleType: true,
+  facePhotoAt: true,
 };
 
 /**

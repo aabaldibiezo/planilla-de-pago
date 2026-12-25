@@ -94,6 +94,13 @@ enum LocationStatus {
 }
 
 /// Revisión administrativa de una marcación señalada como sospechosa.
+/// Resultado de comparar la foto de una marcación con la de referencia.
+enum FaceStatus {
+  MATCH
+  MISMATCH
+  NO_FACE
+}
+
 enum ReviewStatus {
   NOT_REQUIRED
   PENDING
@@ -239,6 +246,12 @@ model User {
   lastLoginAt         DateTime?
   credentialsSentAt   DateTime? // Último envío correcto del correo con credenciales
   credentialsError    String? // Motivo del último fallo de envío, para que el admin reaccione
+  // --- Reconocimiento facial (solo con consentimiento del empleado) ---
+  facePhotoUrl        String?
+  facePhotoPublicId   String?
+  facePhotoAt         DateTime?
+  faceConsentAt       DateTime?
+  faceConsentBy       Int?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   attendances         Attendance[]
@@ -639,6 +652,13 @@ model AttendanceSession {
   // persona sin poder fichar. Solo un administrador puede usarla.
   registeredManually Boolean @default(false)
   manualReason       String?
+
+  // --- Reconocimiento facial ---
+  /// null = todavía sin comparar (o el empleado no tiene foto de referencia).
+  faceStatus         FaceStatus?
+  faceScore          Float?
+  clockOutFaceStatus FaceStatus?
+  clockOutFaceScore  Float?
 
   // --- Revisión administrativa ---
   reviewStatus ReviewStatus @default(NOT_REQUIRED)
