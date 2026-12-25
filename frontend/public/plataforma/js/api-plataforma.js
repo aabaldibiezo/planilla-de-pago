@@ -164,6 +164,9 @@
         actualizarPlan: (id, datos) =>
             pedir(`/platform/plans/${id}`, { method: 'PUT', body: JSON.stringify(datos) }),
 
+        copias: () => pedir('/platform/backups'),
+        crearCopia: () => pedir('/platform/backups', { method: 'POST' }),
+
         superAdmins: () => pedir('/platform/super-admins'),
         crearSuperAdmin: (datos) =>
             pedir('/platform/super-admins', { method: 'POST', body: JSON.stringify(datos) }),

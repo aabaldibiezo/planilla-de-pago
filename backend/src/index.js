@@ -21,6 +21,7 @@ const statementRoutes = require('./routes/statement.routes');
 const holidayRoutes = require('./routes/holiday.routes');
 const platformRoutes = require('./routes/platform.routes');
 const prisma = require('./lib/prisma');
+const copias = require('./services/copia.service');
 
 const app = express();
 validateEnvironment();
@@ -143,6 +144,7 @@ app.use((err, _req, res, _next) => {
 const PORT = process.env.PORT || 4000;
 const server = app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
+  if (isProduction) copias.programar();
 });
 
 const shutdown = (signal) => {

@@ -129,6 +129,10 @@ router.put(
 
 router.get('/super-admins', controller.listSuperAdmins);
 
+// Copias de seguridad: lista y copia inmediata, sin acceso al contenido.
+router.get('/backups', controller.listBackups);
+router.post('/backups', controller.createBackup);
+
 router.post(
   '/super-admins',
   [

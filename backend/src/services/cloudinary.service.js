@@ -59,4 +59,62 @@ const deleteImage = async (publicId) => {
   await cloudinary.uploader.destroy(publicId, { resource_type: 'image', invalidate: true });
 };
 
-module.exports = { configured, uploadPdf, uploadImage, deleteImage };
+// --------------- Archivos privados (copias de seguridad) ---------------
+// `authenticated` exige una firma hecha con la clave secreta para descargar.
+
+const PRIVADO = { resource_type: 'raw', type: 'authenticated' };
+
+const uploadPrivate = (datos, publicId) => {
+  configure();
+  return new Promise((resolver, rechazar) => {
+    cloudinary.uploader
+      .upload_stream({ ...PRIVADO, public_id: publicId, overwrite: false }, (error, resultado) =>
+        error ? rechazar(new Error(error.message)) : resolver(resultado)
+      )
+      .end(datos);
+  });
+};
+
+const downloadPrivate = async (publicId) => {
+  configure();
+  const url = cloudinary.utils.private_download_url(publicId, '', {
+    ...PRIVADO,
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+  });
+  const respuesta = await fetch(url, { signal: AbortSignal.timeout(60000) });
+  if (!respuesta.ok) throw new Error(`No se pudo descargar la copia (${respuesta.status})`);
+  return Buffer.from(await respuesta.arrayBuffer());
+};
+
+const listPrivate = async () => {
+  configure();
+  try {
+    const { resources } = await cloudinary.api.resources({
+      ...PRIVADO,
+      prefix: 'respaldos/',
+      max_results: 500,
+    });
+    return resources.map((r) => ({ nombre: r.public_id, bytes: r.bytes }));
+  } catch (error) {
+    // La librería rechaza con { error: { message } }, no con un Error.
+    throw new Error(error?.error?.message || error?.message || 'No se pudieron listar las copias', {
+      cause: error,
+    });
+  }
+};
+
+const deletePrivate = async (publicId) => {
+  configure();
+  await cloudinary.uploader.destroy(publicId, { ...PRIVADO, invalidate: true });
+};
+
+module.exports = {
+  configured,
+  uploadPdf,
+  uploadImage,
+  deleteImage,
+  uploadPrivate,
+  downloadPrivate,
+  listPrivate,
+  deletePrivate,
+};

@@ -548,6 +548,44 @@
             .join('');
     };
 
+    // --------------- Copias de seguridad ---------------
+
+    const pintarCopias = ({ configurado, cadaHoras, copias }) => {
+        const estado = document.getElementById('estado-copias');
+        const [ultima] = copias;
+        const horas = ultima ? (Date.now() - new Date(ultima.fecha)) / 3600000 : Infinity;
+        // Al entrar al panel el servidor acaba de despertar: la copia que falte
+        // sale al minuto. Pasado un día y medio ya conviene avisar.
+        const alDia = horas < 36;
+
+        estado.className = alDia ? 'mensaje-ok' : 'mensaje-error';
+        if (!configurado) estado.textContent = 'El almacenamiento de copias no está configurado.';
+        else if (!ultima) estado.textContent = 'Todavía no hay copias. Haga la primera ahora.';
+        else if (alDia) {
+            estado.textContent = `Todo al día. Con el sistema en uso, se hace una copia cada ${cadaHoras} horas.`;
+        } else {
+            estado.textContent =
+                'La última copia tiene más de un día. Si nadie usó el sistema es normal: la próxima sale sola en unos minutos.';
+        }
+        document.getElementById('btn-nueva-copia').disabled = !configurado;
+
+        document.getElementById('cuerpo-copias').innerHTML = copias
+            .map(
+                (copia) => `
+      <tr>
+        <td>${escapar(
+            new Date(copia.fecha).toLocaleString('es-BO', {
+                timeZone: 'America/La_Paz',
+                dateStyle: 'long',
+                timeStyle: 'short',
+            })
+        )}</td>
+        <td class="alineado-derecha">${Math.max(1, Math.round(copia.bytes / 1024))} KB</td>
+      </tr>`
+            )
+            .join('');
+    };
+
     const abrirAltaAdmin = () => {
         abrirLateral(
             'Nuevo administrador de plataforma',
@@ -599,6 +637,7 @@
                 return pintarPlanes();
             }
             if (seccion === 'administradores') return pintarAdmins(await api.superAdmins());
+            if (seccion === 'copias') return pintarCopias(await api.copias());
             return null;
         });
 
@@ -720,6 +759,19 @@
 
     document.getElementById('btn-nueva-empresa').addEventListener('click', abrirAltaEmpresa);
     document.getElementById('btn-nuevo-admin').addEventListener('click', abrirAltaAdmin);
+
+    document.getElementById('btn-nueva-copia').addEventListener('click', async (evento) => {
+        const boton = evento.currentTarget;
+        boton.disabled = true;
+        boton.textContent = 'Haciendo la copia…';
+        await intentar(async () => {
+            await api.crearCopia();
+            pintarCopias(await api.copias());
+            avisar('Copia guardada y comprobada.', false);
+        });
+        boton.disabled = false;
+        boton.textContent = 'Hacer una copia ahora';
+    });
 
     // Los formularios del panel lateral se crean dinámicamente, así que el
     // manejador se delega al contenedor en vez de atarse a cada uno.

@@ -1,5 +1,7 @@
 const { validationResult } = require('express-validator');
 const platform = require('../services/platform.service');
+const copias = require('../services/copia.service');
+const { configured } = require('../services/cloudinary.service');
 const audit = require('../services/audit.service');
 
 /** Errores de dominio que corresponden a un 400 y no a un fallo del servidor. */
@@ -45,7 +47,6 @@ exports.createCompany = handle(async (req) => {
   return empresa;
 });
 
-
 exports.setCompanyActive = handle(async (req) => {
   const empresa = await platform.setCompanyActive(req.params.id, req.body.active, req.user.id);
   await audit.record(req, {
@@ -70,11 +71,7 @@ exports.changePlan = handle(async (req) => {
 });
 
 exports.registerPayment = handle(async (req) => {
-  const { payment, company } = await platform.registerPayment(
-    req.params.id,
-    req.body,
-    req.user.id
-  );
+  const { payment, company } = await platform.registerPayment(req.params.id, req.body, req.user.id);
   await audit.record(req, {
     action: 'REGISTER_SUBSCRIPTION_PAYMENT',
     entity: 'SubscriptionPayment',
@@ -120,6 +117,28 @@ exports.updatePlan = handle(async (req) => {
     },
   });
   return resultado;
+});
+
+// --------------- Copias de seguridad ---------------
+// Solo fecha y tamaño: el contenido no se entrega por acá.
+
+const resumenDeCopia = ({ fecha, bytes }) => ({ fecha, bytes });
+
+exports.listBackups = handle(async () => ({
+  configurado: configured(),
+  cadaHoras: copias.HORAS_ENTRE_COPIAS,
+  copias: (await copias.listar()).map(resumenDeCopia),
+}));
+
+exports.createBackup = handle(async (req) => {
+  const copia = await copias.crear();
+  await audit.record(req, {
+    action: 'CREATE',
+    entity: 'Backup',
+    entityId: copia.nombre,
+    newData: { filas: copia.filas },
+  });
+  return resumenDeCopia(copia);
 });
 
 // --------------- Súper administradores ---------------

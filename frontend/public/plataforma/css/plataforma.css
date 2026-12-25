@@ -836,3 +836,23 @@ tbody tr:hover {
   text-align: center;
   color: var(--pl-brand-strong);
 }
+
+/* Con cuatro secciones el menú no entra al lado del nombre: pasa a su línea. */
+@media (max-width: 960px) {
+  .barra-superior {
+    flex-wrap: wrap;
+  }
+  .navegacion {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+  .pestania {
+    flex: 1 0 auto;
+    text-align: center;
+  }
+}
+
+#estado-copias {
+  margin-top: 16px;
+}
