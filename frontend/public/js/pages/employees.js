@@ -726,7 +726,11 @@ window.EmployeesPage = {
                 <button type="button" class="btn-secondary btn-sm" data-copiar-dias="0,1,2,3,4,5,6">Todos los días</button>
             </div>
             <p class="text-muted text-sm mb-2">
-                Si las horas de la persona son otras, cámbielas directamente en la lista.
+                ${
+                    user
+                        ? 'Si las horas de la persona son otras, cámbielas directamente en la lista.'
+                        : 'Si las horas son otras, cámbielas en el primer día y se copian a los demás. Para un día distinto, cambie solo ese día.'
+                }
             </p>
             <div id="schedule-blocks"></div>
             <button type="button" class="btn-secondary btn-sm" id="add-schedule-block">＋ Agregar otro horario</button>
@@ -870,6 +874,41 @@ window.EmployeesPage = {
             ? user.scheduleBlocks
             : [1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, ...JORNADA_COMPLETA }));
         initialBlocks.forEach(addBlock);
+
+        // En un alta nueva, cambiar las horas del primer día (el lunes) las
+        // cambia también en los demás días. Solo siguen al primero los que
+        // tenían sus mismas horas: un día puesto distinto a mano (p. ej. el
+        // sábado hasta mediodía) se respeta. Se decide al entrar al campo y no
+        // en cada tecla, porque al escribir la hora pasa por valores a medias.
+        if (!user) {
+            const horasDe = (fila) => ({
+                dia: fila.querySelector('.schedule-day').value,
+                inicio: fila.querySelector('.schedule-start').value,
+                fin: fila.querySelector('.schedule-end').value,
+            });
+            let seguidoras = [];
+            blocksContainer.addEventListener('focusin', (e) => {
+                const [primera, ...resto] = blocksContainer.querySelectorAll('.schedule-row');
+                seguidoras = [];
+                if (!primera?.contains(e.target) || e.target.type !== 'time') return;
+                const base = horasDe(primera);
+                seguidoras = resto.filter((fila) => {
+                    const horas = horasDe(fila);
+                    return horas.dia !== base.dia && horas.inicio === base.inicio && horas.fin === base.fin;
+                });
+            });
+            blocksContainer.addEventListener('input', (e) => {
+                const primera = blocksContainer.querySelector('.schedule-row');
+                if (!primera?.contains(e.target) || e.target.type !== 'time' || !e.target.value) return;
+                const campo = e.target.classList.contains('schedule-start') ? '.schedule-start' : '.schedule-end';
+                seguidoras.forEach((fila) => {
+                    const input = fila.querySelector(campo);
+                    input.value = e.target.value;
+                    // Refresca el aviso de "sale al día siguiente" de esa fila.
+                    input.dispatchEvent(new window.Event('input'));
+                });
+            });
+        }
 
         // Pone unas horas en todos los días ya cargados, sin tocar qué días
         // son. Si la lista está vacía, arranca de lunes a sábado.
