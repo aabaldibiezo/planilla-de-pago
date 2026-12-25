@@ -7,6 +7,7 @@ const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { validateEnvironment, allowedOrigins, isProduction } = require('./config/env');
 
+const { PROXIES_CONFIABLES, claveDeLimite, limiteSuperado } = require('./lib/limites');
 const { registrarActividad } = require('./middleware/actividad');
 const authRoutes = require('./routes/auth.routes');
 const userRoutes = require('./routes/user.routes');
@@ -22,7 +23,7 @@ const prisma = require('./lib/prisma');
 
 const app = express();
 validateEnvironment();
-app.set('trust proxy', isProduction ? 1 : false);
+app.set('trust proxy', isProduction ? PROXIES_CONFIABLES : false);
 
 // --------------- Middleware ---------------
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
@@ -63,6 +64,8 @@ app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 500,
+    keyGenerator: claveDeLimite,
+    message: limiteSuperado('Hiciste muchos pedidos seguidos. Esperá unos minutos y probá de nuevo.'),
     standardHeaders: 'draft-7',
     legacyHeaders: false,
   })
@@ -72,6 +75,7 @@ app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
+    message: limiteSuperado('Demasiados intentos de ingreso. Esperá 15 minutos y probá de nuevo.'),
     skipSuccessfulRequests: true,
     standardHeaders: 'draft-7',
     legacyHeaders: false,

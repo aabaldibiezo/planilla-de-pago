@@ -32,6 +32,14 @@ const boliviaDateTime = () => {
  * Registra una entrada. Elige el bloque de horario del día que mejor corresponde
  * al momento actual y calcula el retraso contra su hora de inicio.
  */
+/**
+ * Hace que las marcaciones de una misma persona se atiendan de a una. Con un
+ * doble toque, los dos pedidos veían que no había una entrada abierta y se
+ * guardaban dos.
+ */
+const esperarTurno = (tx, userId) =>
+  tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${Number(userId)} FOR UPDATE`;
+
 const clockInSession = async (companyId, userId, actorId, notes) => {
   const id = Number(userId);
   const now = boliviaDateTime();
@@ -88,6 +96,12 @@ const clockInSession = async (companyId, userId, actorId, notes) => {
   const delay = scheduled ? calculateDelayMinutes(scheduled, now.timeStr) : 0;
 
   return prisma.$transaction(async (tx) => {
+    await esperarTurno(tx, id);
+    const yaAbierta = await tx.attendanceSession.findFirst({
+      where: { ...scope('attendanceSession', companyId), userId: id, clockOut: null },
+    });
+    if (yaAbierta) throw new Error('El empleado ya tiene una entrada pendiente de salida');
+
     let attendance = await tx.attendance.findFirst({ where: { userId: id, date: now.date } });
     if (!attendance) {
       attendance = await tx.attendance.create({
@@ -697,6 +711,12 @@ const clockOutSession = async (companyId, id, actorId) => {
   const worked = Math.round((now.instant - current.clockIn) / 60000);
 
   return prisma.$transaction(async (tx) => {
+    await esperarTurno(tx, current.userId);
+    const vigente = await tx.attendanceSession.findFirst({
+      where: { id: current.id, ...scope('attendanceSession', companyId) },
+    });
+    if (vigente?.clockOut) throw new Error('La salida ya fue registrada');
+
     const session = await tx.attendanceSession.update({
       where: { id: current.id },
       data: { clockOut: now.instant, workedMinutes: worked, updatedBy: actorId },
@@ -932,6 +952,19 @@ const getAll = async (companyId, filters) => {
   }));
 };
 
+/** Suma retrasos y horas de las asistencias de una persona. */
+const summarizeAttendances = (attendances) => {
+  const totalDelayMinutes = attendances.reduce((sum, att) => sum + att.delayMinutes, 0);
+  const totalHoursWorked = attendances.reduce((sum, att) => sum + parseFloat(att.hoursWorked), 0);
+
+  return {
+    totalDelayMinutes,
+    totalDelayHours: parseFloat((totalDelayMinutes / 60).toFixed(2)),
+    totalHoursWorked: parseFloat(totalHoursWorked.toFixed(2)),
+    daysAttended: attendances.length,
+  };
+};
+
 /**
  * Get summary of delays and worked hours for a user in a given month.
  */
@@ -950,21 +983,14 @@ const getMonthlySummary = async (companyId, userId, month, year) => {
     },
   });
 
-  const totalDelayMinutes = attendances.reduce((sum, att) => sum + att.delayMinutes, 0);
-  const totalHoursWorked = attendances.reduce((sum, att) => sum + parseFloat(att.hoursWorked), 0);
-
-  return {
-    totalDelayMinutes,
-    totalDelayHours: parseFloat((totalDelayMinutes / 60).toFixed(2)),
-    totalHoursWorked: parseFloat(totalHoursWorked.toFixed(2)),
-    daysAttended: attendances.length,
-  };
+  return summarizeAttendances(attendances);
 };
 
 module.exports = {
   upsert,
   getAll,
   getMonthlySummary,
+  summarizeAttendances,
   calculateDelayMinutes,
   calculateWorkedHours,
   clockInSession,

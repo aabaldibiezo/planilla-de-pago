@@ -47,6 +47,76 @@ const checkDuplicate = async (companyId, userId, month, year) => {
   return !!existing;
 };
 
+/** Agrupa filas por empleado para no volver a consultar la base por cada uno. */
+const porEmpleado = (filas) => {
+  const mapa = new Map();
+  filas.forEach((fila) => {
+    if (!mapa.has(fila.userId)) mapa.set(fila.userId, []);
+    mapa.get(fila.userId).push(fila);
+  });
+  return (userId) => mapa.get(userId) || [];
+};
+
+/**
+ * Trae de una sola vez lo que hace falta para calcular el mes de varias
+ * personas. Consultar empleado por empleado hacía unas ocho consultas por
+ * cada uno: con 100 empleados la pantalla de nómina tardaba demasiado.
+ */
+const cargarDatosDelMes = async (companyId, userIds, month, year) => {
+  const startDate = new Date(Date.UTC(Number(year), Number(month) - 1, 1));
+  const endDate = new Date(Date.UTC(Number(year), Number(month), 0, 23, 59, 59, 999));
+  const enElMes = { gte: startDate, lte: endDate };
+  const userId = { in: userIds };
+
+  const [asistencias, sesiones, bloques, empresa, feriadosPropios, extras, descuentos] =
+    await Promise.all([
+      prisma.attendance.findMany({
+        where: { ...scope('attendance', companyId), userId, date: enElMes },
+        select: { userId: true, delayMinutes: true, hoursWorked: true },
+      }),
+      prisma.attendanceSession.findMany({
+        where: { ...scope('attendanceSession', companyId), userId, workDate: enElMes },
+        select: { userId: true, workDate: true, delayMinutes: true, justificationStatus: true },
+      }),
+      prisma.scheduleBlock.findMany({
+        where: { ...scope('scheduleBlock', companyId), userId, isActive: true },
+        select: { userId: true, dayOfWeek: true },
+      }),
+      prisma.company.findUnique({ where: { id: companyId }, select: { extraDayFactor: true } }),
+      prisma.holiday.findMany({ where: { ...scope('holiday', companyId), date: enElMes } }),
+      prisma.overtime.findMany({
+        where: {
+          ...scope('overtime', companyId),
+          userId,
+          status: 'APPROVED',
+          workDate: enElMes,
+          paymentMode: { notIn: ['TIME_OFF', 'UNPAID'] },
+        },
+        orderBy: { id: 'asc' },
+      }),
+      prisma.discount.findMany({
+        where: {
+          ...scope('discount', companyId),
+          userId,
+          status: 'APPROVED',
+          paymentId: null,
+          discountDate: enElMes,
+        },
+        orderBy: { id: 'asc' },
+      }),
+    ]);
+
+  return {
+    asistencias: porEmpleado(asistencias),
+    sesiones: porEmpleado(sesiones),
+    bloques: porEmpleado(bloques),
+    extras: porEmpleado(extras),
+    descuentos: porEmpleado(descuentos),
+    holidays: holidaysForMonth(Number(year), Number(month), feriadosPropios),
+    extraDayFactor: Number(empresa?.extraDayFactor ?? 2),
+  };
+};
+
 /**
  * Calculate draft payroll metrics for preview.
  */
@@ -58,38 +128,26 @@ const calculatePayment = async (companyId, userId, month, year) => {
     throw new Error('Empleado no encontrado');
   }
 
-  const summary = await attendanceService.getMonthlySummary(companyId, userId, month, year);
+  const datos = await cargarDatosDelMes(companyId, [user.id], month, year);
+  return calcularConDatos(user, datos, month, year);
+};
+
+/** Cálculo del mes de una persona con los datos ya cargados. */
+const calcularConDatos = (user, datos, month, year) => {
+  const summary = attendanceService.summarizeAttendances(datos.asistencias(user.id));
 
   const hourlyRate = parseFloat(user.hourlyRate);
   const porDia = isDaily(user.employeeType);
 
   const totalHours = summary.totalHoursWorked;
   const totalDelayMinutes = summary.totalDelayMinutes;
-  const startDate = new Date(Date.UTC(Number(year), Number(month) - 1, 1));
-  const endDate = new Date(Date.UTC(Number(year), Number(month), 0, 23, 59, 59, 999));
-  const sessions = await prisma.attendanceSession.findMany({
-    where: {
-      ...scope('attendanceSession', companyId),
-      userId: user.id,
-      workDate: { gte: startDate, lte: endDate },
-    },
-  });
+  const sessions = datos.sesiones(user.id);
   const justifiedDelayMinutes = sessions
     .filter((s) => s.justificationStatus === 'JUSTIFIED')
     .reduce((n, s) => n + s.delayMinutes, 0);
 
-  const bloques = await prisma.scheduleBlock.findMany({
-    where: { userId: user.id, isActive: true },
-    select: { dayOfWeek: true },
-  });
-  const workDays = bloques.map((b) => b.dayOfWeek);
-  const [empresa, feriadosPropios] = await Promise.all([
-    prisma.company.findUnique({ where: { id: companyId }, select: { extraDayFactor: true } }),
-    prisma.holiday.findMany({
-      where: { ...scope('holiday', companyId), date: { gte: startDate, lte: endDate } },
-    }),
-  ]);
-  const holidays = holidaysForMonth(Number(year), Number(month), feriadosPropios);
+  const workDays = datos.bloques(user.id).map((bloque) => bloque.dayOfWeek);
+  const { holidays, extraDayFactor } = datos;
 
   // Domingos de descanso y feriados trabajados: se pagan aparte, como extra.
   // Si el horario de la persona ya incluye el domingo, es parte del contrato.
@@ -98,7 +156,6 @@ const calculatePayment = async (companyId, userId, month, year) => {
     workDays,
     holidays,
   });
-  const extraDayFactor = Number(empresa?.extraDayFactor ?? 2);
   const extraDayRate = extraDayRateFor(user, extraDayFactor);
 
   // Fijo: sueldo del mes. Temporal: días marcados × pago por día.
@@ -126,24 +183,8 @@ const calculatePayment = async (companyId, userId, month, year) => {
         today: boliviaToday(),
       }).filter((dia) => !holidays.has(dia));
   const chargeableDelayMinutes = Math.max(0, totalDelayMinutes - justifiedDelayMinutes);
-  const overtimes = await prisma.overtime.findMany({
-    where: {
-      ...scope('overtime', companyId),
-      userId: user.id,
-      status: 'APPROVED',
-      workDate: { gte: startDate, lte: endDate },
-      paymentMode: { notIn: ['TIME_OFF', 'UNPAID'] },
-    },
-  });
-  const discounts = await prisma.discount.findMany({
-    where: {
-      ...scope('discount', companyId),
-      userId: user.id,
-      status: 'APPROVED',
-      paymentId: null,
-      discountDate: { gte: startDate, lte: endDate },
-    },
-  });
+  const overtimes = datos.extras(user.id);
+  const discounts = datos.descuentos(user.id);
   const overtimeAmount = Number(
     overtimes.reduce((n, o) => n + Number(o.calculatedAmount), 0).toFixed(2)
   );
@@ -216,15 +257,25 @@ const calculateAll = async (companyId, month, year, actor = null) => {
     },
   });
 
-  const previews = [];
-  for (const user of users) {
-    const preview = await calculatePayment(companyId, user.id, month, year);
-    // Check if paid
-    const isPaid = await checkDuplicate(companyId, user.id, month, year);
-    previews.push({ ...preview, isPaid });
-  }
+  const userIds = users.map((user) => user.id);
+  const [datos, pagos] = await Promise.all([
+    cargarDatosDelMes(companyId, userIds, month, year),
+    prisma.payment.findMany({
+      where: {
+        ...scope('payment', companyId),
+        userId: { in: userIds },
+        month: Number(month),
+        year: Number(year),
+      },
+      select: { userId: true },
+    }),
+  ]);
+  const pagados = new Set(pagos.map((pago) => pago.userId));
 
-  return previews;
+  return users.map((user) => ({
+    ...calcularConDatos(user, datos, month, year),
+    isPaid: pagados.has(user.id),
+  }));
 };
 
 /**
