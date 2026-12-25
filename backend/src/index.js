@@ -65,7 +65,9 @@ app.use(
     windowMs: 15 * 60 * 1000,
     limit: 500,
     keyGenerator: claveDeLimite,
-    message: limiteSuperado('Hiciste muchos pedidos seguidos. Esperá unos minutos y probá de nuevo.'),
+    message: limiteSuperado(
+      'Hiciste muchos pedidos seguidos. Esperá unos minutos y probá de nuevo.'
+    ),
     standardHeaders: 'draft-7',
     legacyHeaders: false,
   })

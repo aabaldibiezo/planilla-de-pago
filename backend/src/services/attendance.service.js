@@ -566,7 +566,12 @@ const teamClockIn = async (
   });
 
   const quien = `${encargado.firstName} ${encargado.lastName}`;
-  const sesion = await clockInSession(companyId, persona.id, encargado.id, `Marcado por el encargado ${quien}`);
+  const sesion = await clockInSession(
+    companyId,
+    persona.id,
+    encargado.id,
+    `Marcado por el encargado ${quien}`
+  );
 
   return prisma.attendanceSession.update({
     where: { id: sesion.id },
