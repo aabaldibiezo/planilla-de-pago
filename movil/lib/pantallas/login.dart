@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../componentes/campo_clave.dart';
 import '../servicios/api.dart';
 
 /// Inicio de sesión con correo o celular y la contraseña temporal.
@@ -93,14 +94,10 @@ class _PantallaLoginState extends State<PantallaLogin> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    TextField(
+                    CampoClave(
                       controller: _clave,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Contraseña',
-                        border: OutlineInputBorder(),
-                      ),
-                      onSubmitted: (_) => _ingresar(),
+                      etiqueta: 'Contraseña',
+                      alEnviar: _ingresar,
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 16),

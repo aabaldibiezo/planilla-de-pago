@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../componentes/campo_clave.dart';
 import '../servicios/api.dart';
 
 /// Cambio obligatorio de la contraseña temporal enviada por correo.
@@ -84,38 +85,20 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
               ),
               const SizedBox(height: 10),
               const Text(
-                'Ingresó con la contraseña temporal que le enviaron por correo. '
+                'Ingresó con la contraseña temporal que le enviaron. '
                 'Elija una propia para seguir. La temporal dejará de funcionar.',
                 style: TextStyle(fontSize: 15, color: Color(0xFF616161), height: 1.4),
               ),
               const SizedBox(height: 26),
-              TextField(
-                controller: _actual,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Contraseña temporal',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+              CampoClave(controller: _actual, etiqueta: 'Contraseña temporal'),
               const SizedBox(height: 16),
-              TextField(
+              CampoClave(
                 controller: _nueva,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nueva contraseña',
-                  helperText: 'Mínimo 8 caracteres, con letras y números',
-                  border: OutlineInputBorder(),
-                ),
+                etiqueta: 'Nueva contraseña',
+                ayuda: 'Mínimo 8 caracteres, con letras y números',
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: _repetida,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Repita la nueva',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+              CampoClave(controller: _repetida, etiqueta: 'Repita la nueva'),
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Text(_error!, style: const TextStyle(color: Color(0xFFC62828))),

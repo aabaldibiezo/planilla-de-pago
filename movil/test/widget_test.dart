@@ -9,7 +9,7 @@ void main() {
     );
 
     expect(find.text('Planilla'), findsOneWidget);
-    expect(find.text('Correo'), findsOneWidget);
+    expect(find.text('Correo o celular'), findsOneWidget);
     expect(find.text('Contraseña'), findsOneWidget);
     expect(find.text('Ingresar'), findsOneWidget);
   });
@@ -32,6 +32,24 @@ void main() {
 
     // Con los campos vacíos no debe salir ninguna petición al servidor.
     expect(seLlamo, isFalse);
-    expect(find.text('Complete su correo y su contraseña.'), findsOneWidget);
+    expect(find.text('Complete su correo o celular y su contraseña.'), findsOneWidget);
+  });
+
+  testWidgets('el ojo muestra y vuelve a ocultar la contraseña', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: PantallaLogin(alIngresar: (_) async {})),
+    );
+    bool oculta() => tester
+        .widgetList<TextField>(find.byType(TextField))
+        .last
+        .obscureText;
+
+    expect(oculta(), isTrue);
+    await tester.tap(find.byTooltip('Ver contraseña'));
+    await tester.pump();
+    expect(oculta(), isFalse);
+    await tester.tap(find.byTooltip('Ocultar contraseña'));
+    await tester.pump();
+    expect(oculta(), isTrue);
   });
 }
